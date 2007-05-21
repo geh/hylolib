@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -fglasgow-exts -fallow-undecidable-instances #-}
-module Logics.HyLo.Model(Model(..),
+module Logics.HyLo.Model(Model(..), Valuation, newVal,
                          HerbrandModel(Herbrand), inducedModel,
                          ModelsRel(..))
 
@@ -49,6 +49,8 @@ class ModelsRel m f where
     (|=) :: m -> f -> Bool
 
 instance Ord a => ModelsRel (Model a, Valuation a, a) F.Formula where
+    (_, _, _) |= Top            = True
+    (_, _, _) |= Bot            = False
     (m, _, w) |= (Prop p)       = w `Set.member` (valP m ! p)
     (m, _, w) |= (Nom  n)       = w == (valN m ! n)
     (_, g, w) |= (SVar x)       = w == g !! x
@@ -105,10 +107,10 @@ mkValNom ((i,j):ns) = case compare i j of
                           GT -> registerNom i j $ registerNom j j v
                           EQ -> registerNom i i v
                           LT -> registerNom j i $ registerNom i i v
-                      where v = mkValNom ns
-                            registerNom i j = Map.alter (tryWith j) i
-                            tryWith j Nothing  = Just j
-                            tryWith j (Just k) = if (j < k) then (Just j) else (Just k)
+                      where v                  = mkValNom ns
+                            registerNom s t    = Map.alter (tryWith t) s
+                            tryWith s Nothing  = Just s
+                            tryWith s (Just t) = if (s < t) then (Just s) else (Just t)
 
 mkValProp :: (Map NomSymbol NomSymbol) -> [(NomSymbol, PropSymbol)] -> Map PropSymbol (Set NomSymbol)
 mkValProp v = foldl' (\m (i,p) -> Map.alter (addWorld $ v!i) p m) Map.empty

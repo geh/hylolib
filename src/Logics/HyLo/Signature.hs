@@ -8,7 +8,10 @@ where
 import Data.Set(Set)
 import qualified Data.Set as Set(empty, insert, toAscList, fromAscList, union, mapMonotonic, isSubsetOf)
 
-newtype RelSymbol  = RelSymbol  String deriving(Eq, Ord, Show)
+data RelSymbol = RelSymbol    String
+               | InvRelSymbol String
+               deriving(Eq, Ord, Show)
+
 newtype PropSymbol = PropSymbol String deriving(Eq, Ord, Show)
 newtype NomSymbol  = NomSymbol  String deriving(Eq, Ord, Show)
 newtype StateVar   = StateVar   String deriving(Eq, Ord, Show)
@@ -19,7 +22,8 @@ class SignatureElement a where
 
 instance SignatureElement RelSymbol where
     asSigElem = R
-    elemName (RelSymbol s) = s
+    elemName (RelSymbol    s) = s
+    elemName (InvRelSymbol s) = s
 
 instance SignatureElement PropSymbol where
     asSigElem = P

@@ -12,6 +12,8 @@ import Logics.HyLo.Signature
 
 import qualified Logics.HyLo.Formula as F(Formula(..), nnf)
 
+data Top
+
 data Prop
 data Nom
 data SVar
@@ -29,6 +31,8 @@ class NNF a where
     unNNF :: a -> F.Formula
 
 data Formula :: * -> * where
+    Top      ::                             Formula Top
+    NegTop   ::                             Formula (Neg Top)
     Prop     :: PropSymbol               -> Formula Prop
     Nom      :: NomSymbol                -> Formula Nom
     SVar     :: StateVar                 -> Formula SVar
@@ -44,6 +48,8 @@ data Formula :: * -> * where
     Down     :: StateVar   -> Formula f  -> Formula (Down f)
 
 instance NNF (Formula a) where
+    unNNF  Top        = F.Top
+    unNNF  NegTop     = F.Neg F.Top
     unNNF (Prop p)    = F.Prop p
     unNNF (NegProp p) = F.Neg $ F.Prop p
     unNNF (Nom n)     = F.Nom n
@@ -66,9 +72,11 @@ class CaseAnalysis a b where
 
 
 data AtFormulaCases r = Cases{
+                          atTop     :: Formula (At Nom Top)  -> r,
                           atProp    :: Formula (At Nom Prop) -> r,
                           atNom     :: Formula (At Nom Nom)  -> r,
                           --
+                          atNegTop  :: Formula (At Nom (Neg Top)) -> r,
                           atNegProp :: Formula (At Nom (Neg Prop)) -> r,
                           atNegNom  :: Formula (At Nom (Neg Nom))  -> r,
                           --
@@ -84,12 +92,14 @@ data AtFormulaCases r = Cases{
 
 
 withDefault :: (forall a . Formula a -> r) -> AtFormulaCases r
-withDefault f = Cases f f  f f  f f  f f f  f
+withDefault f = Cases f f f  f f f  f f  f f f  f
 
 
 instance CaseAnalysis (Formula (At Nom a)) (AtFormulaCases r -> r) where
+    doCase f@(At _ Top)              = flip atTop     f
     doCase f@(At _ (Prop _))         = flip atProp    f
     doCase f@(At _ (Nom  _))         = flip atNom     f
+    doCase f@(At _ (NegTop))         = flip atNegTop  f
     doCase f@(At _ (NegProp _))      = flip atNegProp f
     doCase f@(At _ (NegNom _))       = flip atNegNom  f
     doCase f@(At _ (_ :&: _))        = flip atConj    f
@@ -123,11 +133,13 @@ opaqueToAt opaque_f i = maybeAddPrefix opaque_f
           maybeAddPrefix (Opaque f)          = opaqueToAt (Opaque $ At i f) i
 
 unsafeFromF :: F.Formula -> OpaqueFormula
-unsafeFromF (F.Prop p)         = Opaque $ Prop p
+unsafeFromF        F.Top       = Opaque Top
+unsafeFromF (F.Neg F.Top)      = Opaque NegTop
+unsafeFromF        (F.Prop p)  = Opaque $ Prop p
 unsafeFromF (F.Neg (F.Prop p)) = Opaque $ NegProp p
-unsafeFromF (F.Nom n)          = Opaque $ Nom n
+unsafeFromF        (F.Nom n)   = Opaque $ Nom n
 unsafeFromF (F.Neg (F.Nom n))  = Opaque $ NegNom n
-unsafeFromF (F.SVar v)         = Opaque $ SVar v
+unsafeFromF        (F.SVar v)  = Opaque $ SVar v
 unsafeFromF (F.Neg (F.SVar v)) = Opaque $ NegSVar v
 unsafeFromF (f1 F.:&: f2)      = let conj = \(Opaque f1') (Opaque f2') -> Opaque (f1' :&: f2')
                                  in  conj (unsafeFromF f1) (unsafeFromF f2)
@@ -193,6 +205,7 @@ class HasSubformula a b | a -> b where
     subformula :: Formula a -> Formula b
 
 instance HasSubformula (Neg f) f where
+    subformula  NegTop     = Top
     subformula (NegProp p) = Prop p
     subformula (NegNom  n) = Nom n
     subformula (NegSVar x) = SVar x
@@ -232,6 +245,9 @@ instance HasRel (Box a) where
 
 class Atom a b | a -> b where
     symbol :: Formula a -> b
+
+instance Atom Top () where
+    symbol Top = ()
 
 instance Atom Prop PropSymbol where
     symbol (Prop p) = p
