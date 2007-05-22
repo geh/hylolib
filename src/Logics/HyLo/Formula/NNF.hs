@@ -8,8 +8,7 @@ module Logics.HyLo.Formula.NNF(NNF(..), Atom(..), HasSubformula(..), HasSubformu
 
 where
 
-import Logics.HyLo.Signature
-
+import Logics.HyLo.Signature(HasSignature(..))
 import qualified Logics.HyLo.Formula as F(Formula(..), nnf)
 
 data Top
@@ -27,27 +26,34 @@ data Box f
 data At a f
 data Down f
 
-class NNF a where
-    unNNF :: a -> F.Formula
+class NNF a nom prop rel var | a -> nom, a -> prop, a -> rel, a -> var where
+    unNNF :: a -> F.Formula nom prop rel var
 
-data Formula :: * -> * where
-    Top      ::                             Formula Top
-    NegTop   ::                             Formula (Neg Top)
-    Prop     :: PropSymbol               -> Formula Prop
-    Nom      :: NomSymbol                -> Formula Nom
-    SVar     :: StateVar                 -> Formula SVar
-    NegProp  :: PropSymbol               -> Formula (Neg Prop)
-    NegNom   :: NomSymbol                -> Formula (Neg Nom)
-    NegSVar  :: StateVar                 -> Formula (Neg SVar)
-    (:&:)    :: Formula f1 -> Formula f2 -> Formula (f1 :&: f2)
-    (:|:)    :: Formula f1 -> Formula f2 -> Formula (f1 :|: f2)
-    Diam     :: RelSymbol  -> Formula f  -> Formula (Diam f)
-    Box      :: RelSymbol  -> Formula f  -> Formula (Box f)
-    At       :: NomSymbol  -> Formula f  -> Formula (At Nom f)
-    Atv      :: StateVar   -> Formula f  -> Formula (At SVar f)
-    Down     :: StateVar   -> Formula f  -> Formula (Down f)
+data Formula nom prop rel var f where
+    Top      ::                                Formula nom prop rel var Top
+    NegTop   ::                                Formula nom prop rel var (Neg Top)
+    Nom      :: nom                         -> Formula nom prop rel var Nom
+    Prop     :: prop                        -> Formula nom prop rel var Prop
+    SVar     :: var                         -> Formula nom prop rel var SVar
+    NegProp  :: prop                        -> Formula nom prop rel var (Neg Prop)
+    NegNom   :: nom                         -> Formula nom prop rel var (Neg Nom)
+    NegSVar  :: var                         -> Formula nom prop rel var (Neg SVar)
+    (:&:)    :: Formula nom prop rel var f1 ->
+                Formula nom prop rel var f2 -> Formula nom prop rel var (f1 :&: f2)
+    (:|:)    :: Formula nom prop rel var f1 ->
+                Formula nom prop rel var f2 -> Formula nom prop rel var (f1 :|: f2)
+    Diam     :: rel                         ->
+                Formula nom prop rel var f  -> Formula nom prop rel var (Diam f)
+    Box      :: rel                         ->
+                Formula nom prop rel var f  -> Formula nom prop rel var (Box f)
+    At       :: nom                         ->
+                Formula nom prop rel var f  -> Formula nom prop rel var (At Nom f)
+    Atv      :: var                         ->
+                Formula nom prop rel var f  -> Formula nom prop rel var (At SVar f)
+    Down     :: var                         ->
+                Formula nom prop rel var f  -> Formula nom prop rel var (Down f)
 
-instance NNF (Formula a) where
+instance NNF (Formula nom prop rel var f) nom prop rel var where
     unNNF  Top        = F.Top
     unNNF  NegTop     = F.Neg F.Top
     unNNF (Prop p)    = F.Prop p
@@ -64,38 +70,38 @@ instance NNF (Formula a) where
     unNNF (Atv v f)   = F.Atv v (unNNF f)
     unNNF (Down v f)  = F.Down v (unNNF f)
 
-instance HasSignature (Formula a) where
+instance (Ord nom, Ord prop, Ord rel) => HasSignature (Formula nom prop rel var f) nom prop rel where
     getSignature = getSignature . unNNF
 
 class CaseAnalysis a b where
     doCase :: a -> b
 
 
-data AtFormulaCases r = Cases{
-                          atTop     :: Formula (At Nom Top)  -> r,
-                          atProp    :: Formula (At Nom Prop) -> r,
-                          atNom     :: Formula (At Nom Nom)  -> r,
-                          --
-                          atNegTop  :: Formula (At Nom (Neg Top)) -> r,
-                          atNegProp :: Formula (At Nom (Neg Prop)) -> r,
-                          atNegNom  :: Formula (At Nom (Neg Nom))  -> r,
-                          --
-                          atConj    :: forall f1 f2 . Formula (At Nom (f1 :&: f2)) -> r,
-                          atDisj    :: forall f1 f2 . Formula (At Nom (f1 :|: f2)) -> r,
-                          --
-                          atDiamNom :: Formula (At Nom (Diam Nom))          -> r,
-                          atDiamF   :: forall f . Formula (At Nom (Diam f)) -> r,
-                          atBoxF    :: forall f . Formula (At Nom (Box f))  -> r,
-                          --
-                          atDownF   :: forall f . Formula (At Nom (Down f))   -> r
-                        }
+data AtFormulaCases nom prop rel var r = Cases{
+    atTop     :: Formula nom prop rel var (At Nom Top)  -> r,
+    atProp    :: Formula nom prop rel var (At Nom Prop) -> r,
+    atNom     :: Formula nom prop rel var (At Nom Nom)  -> r,
+    --
+    atNegTop  :: Formula nom prop rel var (At Nom (Neg Top)) -> r,
+    atNegProp :: Formula nom prop rel var (At Nom (Neg Prop)) -> r,
+    atNegNom  :: Formula nom prop rel var (At Nom (Neg Nom))  -> r,
+    --
+    atConj    :: forall f1 f2 . Formula nom prop rel var (At Nom (f1 :&: f2)) -> r,
+    atDisj    :: forall f1 f2 . Formula nom prop rel var (At Nom (f1 :|: f2)) -> r,
+    --
+    atDiamNom :: Formula nom prop rel var (At Nom (Diam Nom))          -> r,
+    atDiamF   :: forall f . Formula nom prop rel var (At Nom (Diam f)) -> r,
+    atBoxF    :: forall f . Formula nom prop rel var (At Nom (Box f))  -> r,
+    --
+    atDownF   :: forall f . Formula nom prop rel var (At Nom (Down f))   -> r
+}
 
 
-withDefault :: (forall a . Formula a -> r) -> AtFormulaCases r
+withDefault :: (forall f . Formula nom prop rel var f -> r) -> AtFormulaCases nom prop rel var r
 withDefault f = Cases f f f  f f f  f f  f f f  f
 
 
-instance CaseAnalysis (Formula (At Nom a)) (AtFormulaCases r -> r) where
+instance CaseAnalysis (Formula nom prop rel var (At Nom f)) (AtFormulaCases nom prop rel var r -> r) where
     doCase f@(At _ Top)              = flip atTop     f
     doCase f@(At _ (Prop _))         = flip atProp    f
     doCase f@(At _ (Nom  _))         = flip atNom     f
@@ -112,27 +118,36 @@ instance CaseAnalysis (Formula (At Nom a)) (AtFormulaCases r -> r) where
     doCase _                         = error "doCase: Not a valid case!"
 
 
-data AtFormula where OpaqueAt :: Formula (At Nom f) -> AtFormula
+data AtFormula nom prop rel var where OpaqueAt :: Formula nom prop rel var (At Nom f) -> AtFormula nom prop rel var
 
-instance NNF AtFormula where
+instance NNF (AtFormula nom prop rel var) nom prop rel var where
     unNNF (OpaqueAt f) = unNNF f
 
-instance CaseAnalysis AtFormula (AtFormulaCases r -> r) where
+instance CaseAnalysis (AtFormula nom prop rel var) (AtFormulaCases nom prop rel var r -> r) where
     doCase (OpaqueAt at_f) = doCase at_f
 
-nnfAtFormula :: F.Formula -> NomSymbol -> AtFormula
+-- HACK!
+-- Due to broken GADT + Typeclasses interaction in GHC < 6.8, we need to use doCaseAF
+-- instead of doCase (unless we want to obfuscate every use of doCase with explicit type signatures)
+-- Once GHC 6.8 is out, replace doCaseAF with doCase
+doCaseAF :: AtFormula nom prop rel var -> AtFormulaCases nom prop rel var r -> r
+doCaseAF = doCase
+
+
+nnfAtFormula :: (F.Formula nom prop rel var) -> nom -> AtFormula nom prop rel var
 nnfAtFormula f = opaqueToAt (unsafeFromF . F.nnf $ f)
 
 
+data OpaqueFormula nom prop rel var where Opaque :: Formula nom prop rel var f -> OpaqueFormula nom prop rel var
 
-data OpaqueFormula where Opaque :: Formula f -> OpaqueFormula
+opaqueToAt :: OpaqueFormula nom prop rel var -> nom -> AtFormula nom prop rel var
+opaqueToAt opaque_f i = maybeAddPrefix i opaque_f
 
-opaqueToAt :: OpaqueFormula -> NomSymbol -> AtFormula
-opaqueToAt opaque_f i = maybeAddPrefix opaque_f
-    where maybeAddPrefix (Opaque f@(At _ _)) = OpaqueAt f
-          maybeAddPrefix (Opaque f)          = opaqueToAt (Opaque $ At i f) i
+maybeAddPrefix :: nom -> OpaqueFormula nom prop rel var ->  AtFormula nom prop rel var
+maybeAddPrefix _ (Opaque f@(At _ _)) = OpaqueAt f
+maybeAddPrefix i (Opaque f)          = opaqueToAt (Opaque $ At i f) i
 
-unsafeFromF :: F.Formula -> OpaqueFormula
+unsafeFromF :: F.Formula nom prop rel var -> OpaqueFormula nom prop rel var
 unsafeFromF        F.Top       = Opaque Top
 unsafeFromF (F.Neg F.Top)      = Opaque NegTop
 unsafeFromF        (F.Prop p)  = Opaque $ Prop p
@@ -156,27 +171,27 @@ unsafeFromF (F.Atv v f)        = let atv = \(Opaque f') -> Opaque (Atv  v f')
 unsafeFromF (F.Down v f)       = let down = \(Opaque f') -> Opaque (Down v f')
                                  in  down (unsafeFromF f)
 
+data PosLit nom prop rel var where
+    EqPL   :: Formula nom prop rel var (At Nom Nom)        -> PosLit nom prop rel var
+    PropPL :: Formula nom prop rel var (At Nom Prop)       -> PosLit nom prop rel var
+    RelPL  :: Formula nom prop rel var (At Nom (Diam Nom)) -> PosLit nom prop rel var
 
-data PosLit = EqPL   (Formula (At Nom Nom))
-            | PropPL (Formula (At Nom Prop))
-            | RelPL  (Formula (At Nom (Diam Nom)))
+asPosLit :: AtFormula nom prop rel var -> Maybe (PosLit nom prop rel var)
+asPosLit at_f = doCaseAF at_f  (withDefault (const Nothing)){atNom     = Just . EqPL,
+                                                             atProp    = Just . PropPL,
+                                                             atDiamNom = Just . RelPL}
 
-asPosLit :: AtFormula -> Maybe PosLit
-asPosLit at_f = doCase at_f  (withDefault (const Nothing)){atNom     = Just . EqPL,
-                                                           atProp    = Just . PropPL,
-                                                           atDiamNom = Just . RelPL}
 
-instance NNF PosLit where
+instance NNF (PosLit nom prop rel var) nom prop rel var where
     unNNF f = doCasePL f unNNF unNNF unNNF
 
-instance HasSignature PosLit where
-    getSignature f = doCase f (getSignature :: Formula (At Nom Nom) -> Signature)
-                              (getSignature :: Formula (At Nom Prop) -> Signature)
-                              (getSignature :: Formula (At Nom (Diam Nom)) -> Signature)
 
-instance CaseAnalysis PosLit ((Formula (At Nom Nom)        -> r) ->
-                              (Formula (At Nom Prop)       -> r) ->
-                              (Formula (At Nom (Diam Nom)) -> r) -> r) where
+instance (Ord nom, Ord prop, Ord rel) => HasSignature (PosLit nom prop rel var) nom prop rel where
+    getSignature f = doCasePL f getSignature getSignature getSignature
+
+instance CaseAnalysis (PosLit nom prop rel var) ((Formula nom prop rel var (At Nom Nom)        -> r) ->
+                                                 (Formula nom prop rel var (At Nom Prop)       -> r) ->
+                                                 (Formula nom prop rel var (At Nom (Diam Nom)) -> r) -> r) where
     doCase (EqPL   f) c1  _  _ = c1 f
     doCase (PropPL f)  _ c2  _ = c2 f
     doCase (RelPL  f)  _  _ c3 = c3 f
@@ -185,24 +200,28 @@ instance CaseAnalysis PosLit ((Formula (At Nom Nom)        -> r) ->
 -- Due to broken GADT + Typeclasses interaction in GHC < 6.8, we need to use doCasePL
 -- instead of doCase (unless we want to obfuscate every use of doCase with explicit type signatures)
 -- Once GHC 6.8 is out, replace doCasePL with doCase
-doCasePL :: PosLit -> (Formula (At Nom Nom) -> r) -> (Formula (At Nom Prop) -> r) -> (Formula (At Nom (Diam Nom)) -> r) -> r
+doCasePL :: (PosLit nom prop rel var)
+         -> (Formula nom prop rel var (At Nom Nom) -> r)
+         -> (Formula nom prop rel var (At Nom Prop) -> r)
+         -> (Formula nom prop rel var (At Nom (Diam Nom)) -> r)
+         -> r
 doCasePL = doCase
 
 
-class HasLabel a where
-    label :: a -> NomSymbol
+class HasLabel a nom | a -> nom where
+    label :: a -> nom
 
-instance HasLabel (Formula (At Nom f)) where
+instance HasLabel (Formula nom prop rel var (At Nom f)) nom where
     label (At n _) = n
 
-instance HasLabel AtFormula where
+instance HasLabel (AtFormula nom prop rel var) nom where
     label (OpaqueAt f) = label f
 
-instance HasLabel PosLit where
+instance HasLabel (PosLit nom prop rel var) nom where
     label f = doCasePL f label label label
 
 class HasSubformula a b | a -> b where
-    subformula :: Formula a -> Formula b
+    subformula :: Formula nom prop rel var a -> Formula nom prop rel var b
 
 instance HasSubformula (Neg f) f where
     subformula  NegTop     = Top
@@ -224,7 +243,7 @@ instance HasSubformula (Down f) f where
     subformula (Down _ f) = f
 
 class HasSubformulas a b1 b2 | a -> b1, a -> b2 where
-    subformulas :: Formula a -> (Formula b1, Formula b2)
+    subformulas :: Formula nom prop rel var a -> (Formula nom prop rel var b1, Formula nom prop rel var b2)
 
 instance HasSubformulas (f1 :&: f2) f1 f2 where
     subformulas (f1 :&: f2) = (f1, f2)
@@ -233,27 +252,27 @@ instance HasSubformulas (f1 :|: f2) f1 f2 where
     subformulas (f1 :|: f2) = (f1, f2)
 
 
-class HasRel a where
-    rel :: Formula a -> RelSymbol
+class HasRel f where
+    rel :: Formula nom prop rel var f -> rel
 
-instance HasRel (Diam a) where
+instance HasRel (Diam f) where
     rel (Diam r _) = r
 
-instance HasRel (Box a) where
+instance HasRel (Box f) where
     rel (Box r _) = r
 
 
 class Atom a b | a -> b where
-    symbol :: Formula a -> b
+    symbol :: a -> b
 
-instance Atom Top () where
+instance Atom (Formula nom prop rel var Top) () where
     symbol Top = ()
 
-instance Atom Prop PropSymbol where
+instance Atom (Formula nom prop rel var Prop) prop where
     symbol (Prop p) = p
 
-instance Atom Nom NomSymbol where
+instance Atom (Formula nom prop rel var Nom) nom where
     symbol (Nom n) = n
 
-instance Atom SVar StateVar where
+instance Atom (Formula nom prop rel var SVar) var where
     symbol (SVar x) = x

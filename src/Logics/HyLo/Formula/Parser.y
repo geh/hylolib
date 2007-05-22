@@ -25,7 +25,7 @@ where
 
 import Logics.HyLo.Formula.Lexer(HyLoToken(..), FilePos, line, col)
 
-import Logics.HyLo.Signature(PropSymbol(..), NomSymbol(..), StateVar(..), RelSymbol(..))
+import Logics.HyLo.Signature.Simple(PropSymbol(..), NomSymbol(..), StateVar(..), RelSymbol(..))
 import Logics.HyLo.Formula(Formula(..))
 }
 
@@ -65,17 +65,17 @@ import Logics.HyLo.Formula(Formula(..))
 
 %%
 
-Input :: { [Formula] }
+Input :: { [Formula NomSymbol PropSymbol RelSymbol StateVar] }
 Input :
   begin Formulas end               { $2 }
 
-Formulas :: { [Formula] }
+Formulas :: { [Formula NomSymbol PropSymbol RelSymbol StateVar] }
 Formulas :
   Formula                          { [$1] }
 | Formula ';' Formulas             { $1:$3 }
 
 
-Formula :: { Formula }
+Formula :: { Formula NomSymbol PropSymbol RelSymbol StateVar }
 Formula :
   true                             { Top                       }
 | false                            { Bot                       }

@@ -15,40 +15,40 @@ import qualified Data.Map as Map(empty, insert, alter, findWithDefault, keysSet,
 import Data.Set(Set)
 import qualified Data.Set as Set(singleton, insert, member, fromList, toList, fold)
 
-import Logics.HyLo.Signature
+import Logics.HyLo.Signature()
 import qualified Logics.HyLo.Formula as F(Formula)
 import Logics.HyLo.Formula(Formula(..))
 
 import Logics.HyLo.Formula.NNF(At, Nom, Prop, Diam, doCasePL)
 import qualified Logics.HyLo.Formula.NNF as NNF(AtFormula, Formula, PosLit, unNNF, label, subformula, symbol, rel)
 
-data Model a = Model{worlds :: Set a,
-                     rels   :: Map RelSymbol  (Set (a,a)),
-                     valP   :: Map PropSymbol (Set a),
-                     valN   :: Map NomSymbol   a}
+data Model worlds nom prop rel = Model{worlds :: Set worlds,
+                                       rels   :: Map rel  (Set (a,a)),
+                                       valP   :: Map prop (Set a),
+                                       valN   :: Map nom   a}
 
-instance HasSignature (Model a) where
+instance (Ord nom, Ord prop, Ord rel) => HasSignature (Model ws nom prop rel) nom prop rel where
     getSignature m = buildSignature (Map.keysSet $ rels m) (Map.keysSet $ valP m) (Map.keysSet $ valN m)
 
-successors :: Eq a => Model a -> RelSymbol -> a -> [a]
+successors :: Eq a => Model a nom prop rel -> rel -> a -> [a]
 successors m r w = [v' | (v, v') <- Set.toList $ (rels m) ! r, v == w]
 
-data Valuation a = Valuation (Map StateVar a) a
+data Valuation var a = Valuation (Map var a) a
 
-newVal :: a -> Valuation a
+newVal :: a -> Valuation var a
 newVal = Valuation Map.empty
 
-(!!) :: Valuation a -> StateVar -> a
+(!!) :: Ord var => Valuation var a -> var -> a
 (Valuation v def) !! x = Map.findWithDefault def x v
 
-(??) :: Valuation a -> (StateVar, a) -> Valuation a
+(??) :: Ord var => Valuation var a -> (var, a) -> Valuation var a
 (Valuation v def) ?? (x,a) = Valuation (Map.insert x a v) def
 
 
 class ModelsRel m f where
     (|=) :: m -> f -> Bool
 
-instance Ord a => ModelsRel (Model a, Valuation a, a) F.Formula where
+instance (Ord a, Ord var => ModelsRel (Model a nom prop rel, Valuation var a, a) (F.Formula nom prop rel var) where
     (_, _, _) |= Top            = True
     (_, _, _) |= Bot            = False
     (m, _, w) |= (Prop p)       = w `Set.member` (valP m ! p)

@@ -3,39 +3,40 @@ module Logics.HyLo.Formula(Formula(..), nnf)
 
 where
 
-import Logics.HyLo.Signature
+import Logics.HyLo.Signature(HasSignature(..), emptySignature, merge,
+                             addNomToSignature, addPropToSignature, addRelToSignature)
 
-data Formula = Top
+data Formula nom prop rel var = Top
              | Bot
-             | Prop PropSymbol
-             | Nom  NomSymbol
-             | SVar StateVar
+             | Prop prop
+             | Nom  nom
+             | SVar var
              --
-             | Neg  Formula
+             | Neg  (Formula nom prop rel var)
              --
-             | Formula  :&:   Formula
-             | Formula  :|:   Formula
-             | Formula :-->:  Formula
-             | Formula :<-->: Formula
+             | (Formula nom prop rel var)  :&:   (Formula nom prop rel var)
+             | (Formula nom prop rel var)  :|:   (Formula nom prop rel var)
+             | (Formula nom prop rel var) :-->:  (Formula nom prop rel var)
+             | (Formula nom prop rel var) :<-->: (Formula nom prop rel var)
              --
-             | Diam RelSymbol Formula
-             | Box  RelSymbol Formula
+             | Diam rel (Formula nom prop rel var)
+             | Box  rel (Formula nom prop rel var)
              --
-             | At  NomSymbol Formula
-             | Atv StateVar  Formula
+             | At  nom  (Formula nom prop rel var)
+             | Atv var  (Formula nom prop rel var)
              --
-             | A Formula
-             | E Formula
+             | A (Formula nom prop rel var)
+             | E (Formula nom prop rel var)
              --
-             | Down StateVar Formula
+             | Down var (Formula nom prop rel var)
              deriving(Eq, Ord, Show)
 
-instance HasSignature Formula where
+instance (Ord nom, Ord prop, Ord rel) => HasSignature (Formula nom prop rel var) nom prop rel where
     getSignature  Top           = emptySignature
     getSignature  Bot           = emptySignature
     --
-    getSignature (Prop p)       = addToSignature emptySignature p
-    getSignature (Nom  n)       = addToSignature emptySignature n
+    getSignature (Prop p)       = addPropToSignature emptySignature p
+    getSignature (Nom  n)       = addNomToSignature  emptySignature n
     getSignature (SVar _)       = emptySignature
     --
     getSignature (Neg f)        = getSignature f
@@ -45,10 +46,10 @@ instance HasSignature Formula where
     getSignature (f1 :-->: f2)  = merge (getSignature f1) (getSignature f2)
     getSignature (f1 :<-->: f2) = merge (getSignature f1) (getSignature f2)
     --
-    getSignature (Diam r f)     = addToSignature (getSignature f) r
-    getSignature (Box r f)      = addToSignature (getSignature f) r
+    getSignature (Diam r f)     = addRelToSignature (getSignature f) r
+    getSignature (Box r f)      = addRelToSignature (getSignature f) r
     --
-    getSignature (At  n f)      = addToSignature (getSignature f) n
+    getSignature (At  n f)      = addNomToSignature (getSignature f) n
     getSignature (Atv _ f)      = getSignature f
     --
     getSignature (A f)          = getSignature f
@@ -57,7 +58,7 @@ instance HasSignature Formula where
     getSignature (Down _ f)     = getSignature f
 
 
-nnf :: Formula -> Formula
+nnf :: Formula nom prop rel var -> Formula nom prop rel var
 nnf f@Top                = f
 nnf f@Bot                = f
 nnf f@(Neg Top)          = f

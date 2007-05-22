@@ -1,70 +1,41 @@
-module Logics.HyLo.Signature(RelSymbol(..), PropSymbol(..), NomSymbol(..), StateVar(..),
-                             Signature, emptySignature, buildSignature, addToSignature, merge,
+{-# OPTIONS_GHC -fglasgow-exts #-}
+module Logics.HyLo.Signature(Signature, emptySignature, buildSignature,
+                             addNomToSignature, addPropToSignature, addRelToSignature, merge,
                              relSymbols, propSymbols, nomSymbols, isSubsignatureOf,
                              HasSignature(..))
 
 where
 
 import Data.Set(Set)
-import qualified Data.Set as Set(empty, insert, toAscList, fromAscList, union, mapMonotonic, isSubsetOf)
+import qualified Data.Set as Set(empty, insert, union, isSubsetOf)
 
-data RelSymbol = RelSymbol    String
-               | InvRelSymbol String
-               deriving(Eq, Ord, Show)
 
-newtype PropSymbol = PropSymbol String deriving(Eq, Ord, Show)
-newtype NomSymbol  = NomSymbol  String deriving(Eq, Ord, Show)
-newtype StateVar   = StateVar   String deriving(Eq, Ord, Show)
+data Signature nom prop rel = Sig{nomSymbols  :: Set nom,
+                                  propSymbols :: Set prop,
+                                  relSymbols  :: Set rel}
 
-class SignatureElement a where
-    asSigElem :: a -> SigElem
-    elemName  :: a -> String
+emptySignature :: Signature nom prop rel
+emptySignature = Sig Set.empty Set.empty Set.empty
 
-instance SignatureElement RelSymbol where
-    asSigElem = R
-    elemName (RelSymbol    s) = s
-    elemName (InvRelSymbol s) = s
+buildSignature :: Set nom -> Set prop -> Set rel -> Signature nom prop rel
+buildSignature = Sig
 
-instance SignatureElement PropSymbol where
-    asSigElem = P
-    elemName (PropSymbol s) = s
+addNomToSignature :: Ord nom => Signature nom prop rel -> nom -> Signature nom prop rel
+addNomToSignature (Sig ns ps rs) n = Sig (Set.insert n ns) ps rs
 
-instance SignatureElement NomSymbol where
-    asSigElem = N
-    elemName (NomSymbol s) = s
+addPropToSignature :: Ord prop => Signature nom prop rel -> prop -> Signature nom prop rel
+addPropToSignature (Sig ns ps rs) p = Sig ns (Set.insert p ps) rs
 
-data SigElem = R RelSymbol
-             | P PropSymbol
-             | N NomSymbol
-             deriving(Eq, Ord, Show)
+addRelToSignature :: Ord rel => Signature nom prop rel -> rel -> Signature nom prop rel
+addRelToSignature (Sig ns ps rs) r = Sig ns ps (Set.insert r rs)
 
-newtype Signature = Sig{unSig :: Set SigElem}
+merge :: (Ord nom, Ord prop, Ord rel) => Signature nom prop rel -> Signature nom prop rel -> Signature nom prop rel
+merge (Sig nl pl rl) (Sig nr pr rr) = Sig (nl `Set.union` nr) (pl `Set.union` pr) (rl `Set.union` rr)
 
-emptySignature :: Signature
-emptySignature = Sig Set.empty
+isSubsignatureOf :: (Ord nom, Ord prop, Ord rel) => Signature nom prop rel -> Signature nom prop rel -> Bool
+(Sig nl pl rl) `isSubsignatureOf` (Sig nr pr rr) = and [nl `Set.isSubsetOf` nr,
+                                                        pl `Set.isSubsetOf` pr,
+                                                        rl `Set.isSubsetOf` rr]
 
-buildSignature :: Set RelSymbol -> Set PropSymbol -> Set NomSymbol -> Signature
-buildSignature rs ps ns = Sig $ Set.mapMonotonic asSigElem rs `Set.union`
-                                Set.mapMonotonic asSigElem ps `Set.union`
-                                Set.mapMonotonic asSigElem ns
-
-addToSignature :: SignatureElement a => Signature -> a -> Signature
-addToSignature s e = Sig $ Set.insert (asSigElem e) (unSig s)
-
-relSymbols :: Signature -> Set RelSymbol
-relSymbols sig = Set.fromAscList [s | R s <- Set.toAscList (unSig sig)]
-
-propSymbols :: Signature -> Set PropSymbol
-propSymbols sig = Set.fromAscList [s | P s <- Set.toAscList (unSig sig)]
-
-nomSymbols :: Signature -> Set NomSymbol
-nomSymbols sig = Set.fromAscList [s | N s <- Set.toAscList (unSig sig)]
-
-merge :: Signature -> Signature -> Signature
-merge (Sig s1) (Sig s2) = Sig (s1 `Set.union` s2)
-
-isSubsignatureOf :: Signature -> Signature -> Bool
-s1 `isSubsignatureOf` s2 = unSig s1 `Set.isSubsetOf` unSig s2
-
-class HasSignature a where
-    getSignature :: a -> Signature
+class HasSignature a nom prop rel | a -> nom, a -> prop, a -> rel where
+    getSignature :: a -> Signature nom prop rel
