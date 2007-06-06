@@ -1,12 +1,18 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
-module Logics.HyLo.Formula(Formula(..), nnf)
+module Logics.HyLo.Formula(Formula(..), nnf, composeFold, freeVars)
 
 where
+
+import Test.QuickCheck(Arbitrary(..), oneof, sized, variant)
+import Control.Monad(liftM, liftM2)
+
+import qualified Data.List as List(union, delete)
 
 import Logics.HyLo.Signature(HasSignature(..), emptySignature, merge,
                              addNomToSignature, addPropToSignature, addRelToSignature)
 
-data Formula nom prop rel var = Top
+data Formula nom prop rel var =
+               Top
              | Bot
              | Prop prop
              | Nom  nom
@@ -29,7 +35,11 @@ data Formula nom prop rel var = Top
              | E (Formula nom prop rel var)
              --
              | Down var (Formula nom prop rel var)
-             deriving(Eq, Ord, Show)
+             deriving(Eq, Ord)
+
+infixl 9 :&:, :|:
+infix 8 :<-->:
+infixr 8 :-->:
 
 instance (Ord nom, Ord prop, Ord rel) => HasSignature (Formula nom prop rel var) nom prop rel where
     getSignature  Top           = emptySignature
@@ -93,3 +103,94 @@ nnf      (E f)           = E (nnf f)
 nnf (Neg (E f))          = A $ nnf (Neg f)
 nnf      (Down v f)      = Down v $ nnf f
 nnf (Neg (Down v f))     = Down v $ nnf (Neg f)
+
+instance (Show nom, Show prop, Show rel, Show var) => Show (Formula nom prop rel var) where
+    showsPrec _ Top          = showString "true"
+    showsPrec _ Bot          = showString "false"
+    showsPrec _ (Prop prop)  = shows prop
+    showsPrec _ (Nom  nom)   = shows nom
+    showsPrec _ (SVar var)   = shows var
+    --
+    showsPrec _ (Neg f)      = showChar '-' . showsPrec 1 f
+    --
+    showsPrec p (l :&: r)    = showParen (p > 0 && p /= 2) $ showsPrec 2 l . showString " ^ "   . showsPrec 2 r
+    showsPrec p (l :|: r)    = showParen (p > 0 && p /= 3) $ showsPrec 3 l . showString " v "   . showsPrec 3 r
+    showsPrec p (l :-->: r)  = showParen (p > 0 && p /= 4) $ showsPrec 5 l . showString " -> "  . showsPrec 4 r
+    showsPrec p (l :<-->: r) = showParen (p > 0 && p /= 6) $ showsPrec 6 l . showString " <-> " . showsPrec 6 r
+    --
+    showsPrec _ (Diam r f)   = showChar '<' . shows r . showChar '>' . showsPrec 1 f
+    showsPrec _ (Box  r f)   = showChar '[' . shows r . showChar ']' . showsPrec 1 f
+    --
+    showsPrec _ (At  i f)    = shows i . showChar ':' . showsPrec 1 f
+    showsPrec _ (Atv x f)    = shows x . showChar ':' . showsPrec 1 f
+    --
+    showsPrec _ (A f)        = showChar 'A' . showsPrec 1 f
+    showsPrec _ (E f)        = showChar 'E' . showsPrec 1 f
+    --
+    showsPrec _ (Down x f)   = showString "down " . shows x . showString " . " . showsPrec 1 f
+
+composeFold :: b -> (b -> b -> b) -> (Formula nom prop rel var -> b) -> (Formula nom prop rel var) -> b
+composeFold zero combine g = \e -> case e of
+    Neg f      -> g f
+    l   :&:  r -> g l `combine` g r
+    l   :|:  r -> g l `combine` g r
+    l  :-->: r -> g l `combine` g r
+    l :<-->: r -> g l `combine` g r
+    Diam _ f   -> g f
+    Box  _ f   -> g f
+    At   _ f   -> g f
+    Atv  _ f   -> g f
+    A f        -> g f
+    E f        -> g f
+    Down _ f   -> g f
+    _          -> zero
+
+freeVars :: Eq var => Formula nom prop rel var -> [var]
+freeVars (SVar x)   = [x]
+freeVars (Atv  x f) = [x] `List.union` freeVars f
+freeVars (Down x f) = List.delete x (freeVars f)
+freeVars f          = composeFold [] List.union freeVars f
+
+---------------------------------------
+-- QuickCheck stuff                   -
+---------------------------------------
+
+instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var) => Arbitrary (Formula nom prop rel var) where
+    arbitrary   =  sized form
+        where form    0 = oneof simple
+              form    n = oneof (simple ++ complex n)
+              simple    = [return Top,
+                           return Bot,
+                           liftM  Prop     arbitrary,
+                           liftM  Nom      arbitrary,
+                           liftM  SVar     arbitrary]
+              complex n = [liftM  Neg      (form $ n-1),
+                           liftM2 (:&:)    (form $ n `div` 2) (form $ n `div` 2 + n `mod` 2),
+                           liftM2 (:|:)    (form $ n `div` 2) (form $ n `div` 2 + n `mod` 2),
+                           liftM2 (:-->:)  (form $ n `div` 2) (form $ n `div` 2 + n `mod` 2),
+                           liftM2 (:<-->:) (form $ n `div` 2) (form $ n `div` 2 + n `mod` 2),
+                           liftM2 Diam     arbitrary          (form $ n - 1),
+                           liftM2 Box      arbitrary          (form $ n - 1),
+                           liftM2 At       arbitrary          (form $ n - 1),
+                           liftM2 Atv      arbitrary          (form $ n - 1),
+                           liftM  A        (form $ n -1),
+                           liftM  E        (form $ n -1),
+                           liftM2 Down     arbitrary          (form $ n - 1)]
+
+    coarbitrary Top          = variant 0
+    coarbitrary Bot          = variant 1
+    coarbitrary (Prop p)     = variant 2  . coarbitrary p
+    coarbitrary (Nom  n)     = variant 3  . coarbitrary n
+    coarbitrary (SVar x)     = variant 4  . coarbitrary x
+    coarbitrary (Neg  f)     = variant 5  . coarbitrary f
+    coarbitrary (l   :&:  r) = variant 6  . coarbitrary l . coarbitrary r
+    coarbitrary (l   :|:  r) = variant 7  . coarbitrary l . coarbitrary r
+    coarbitrary (l  :-->: r) = variant 8  . coarbitrary l . coarbitrary r
+    coarbitrary (l :<-->: r) = variant 9  . coarbitrary l . coarbitrary r
+    coarbitrary (Diam r f)   = variant 10 . coarbitrary r . coarbitrary f
+    coarbitrary (Box  r f)   = variant 11 . coarbitrary r . coarbitrary f
+    coarbitrary (At   i f)   = variant 12 . coarbitrary i . coarbitrary f
+    coarbitrary (Atv  x f)   = variant 13 . coarbitrary x . coarbitrary f
+    coarbitrary (A f)        = variant 14 . coarbitrary f
+    coarbitrary (E f)        = variant 15 . coarbitrary f
+    coarbitrary (Down x f)   = variant 16 . coarbitrary x . coarbitrary f
