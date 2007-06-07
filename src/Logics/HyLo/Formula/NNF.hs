@@ -23,29 +23,27 @@ class NNF a nom prop rel var | a -> nom, a -> prop, a -> rel, a -> var where
     unNNF :: a -> F.Formula nom prop rel var
 
 data Formula nom prop rel var f where
-    Top      ::                                Formula nom prop rel var Top
-    Nom      :: nom                         -> Formula nom prop rel var Nom
-    Prop     :: prop                        -> Formula nom prop rel var Prop
-    SVar     :: var                         -> Formula nom prop rel var SVar
-    NegTop   ::                                Formula nom prop rel var (Neg Top)
-    NegNom   :: nom                         -> Formula nom prop rel var (Neg Nom)
-    NegProp  :: prop                        -> Formula nom prop rel var (Neg Prop)
-    NegSVar  :: var                         -> Formula nom prop rel var (Neg SVar)
-    (:&:)    :: Formula nom prop rel var f1 ->
-                Formula nom prop rel var f2 -> Formula nom prop rel var (f1 :&: f2)
-    (:|:)    :: Formula nom prop rel var f1 ->
-                Formula nom prop rel var f2 -> Formula nom prop rel var (f1 :|: f2)
-    Diam     :: rel                         ->
-                Formula nom prop rel var f  -> Formula nom prop rel var (Diam f)
-    Box      :: rel                         ->
-                Formula nom prop rel var f  -> Formula nom prop rel var (Box f)
-    At       :: nom                         ->
-                Formula nom prop rel var f  -> Formula nom prop rel var (At Nom f)
-    Atv      :: var                         ->
-                Formula nom prop rel var f  -> Formula nom prop rel var (At SVar f)
-    Down     :: var                         ->
-                Formula nom prop rel var f  -> Formula nom prop rel var (Down f)
-    Opaque   :: Formula nom prop rel var f  -> Formula nom prop rel var Opaque
+    Top     ::                                 Formula nom prop rel var Top
+    Nom     :: nom                          -> Formula nom prop rel var Nom
+    Prop    :: prop                         -> Formula nom prop rel var Prop
+    SVar    :: var                          -> Formula nom prop rel var SVar
+    NegTop  ::                                 Formula nom prop rel var (Neg Top)
+    NegNom  :: nom                          -> Formula nom prop rel var (Neg Nom)
+    NegProp :: prop                         -> Formula nom prop rel var (Neg Prop)
+    NegSVar :: var                          -> Formula nom prop rel var (Neg SVar)
+    Disj    :: [Formula nom prop rel var f] -> Formula nom prop rel var Disj
+    Conj    :: [Formula nom prop rel var f] -> Formula nom prop rel var Conj
+    Diam    :: rel                          ->
+               Formula nom prop rel var f   -> Formula nom prop rel var (Diam f)
+    Box     :: rel                          ->
+               Formula nom prop rel var f   -> Formula nom prop rel var (Box f)
+    At      :: nom                          ->
+               Formula nom prop rel var f   -> Formula nom prop rel var (At Nom f)
+    Atv     :: var                          ->
+               Formula nom prop rel var f   -> Formula nom prop rel var (At SVar f)
+    Down    :: var                          ->
+               Formula nom prop rel var f   -> Formula nom prop rel var (Down f)
+    Opaque  :: Formula nom prop rel var f   -> Formula nom prop rel var Opaque
 
 instance (Eq nom, Eq prop, Eq rel, Eq var) => Eq (Formula nom prop rel var f) where
     f1 == f2 = unNNF f1 == unNNF f2
@@ -62,8 +60,10 @@ instance NNF (Formula nom prop rel var f) nom prop rel var where
     unNNF (NegNom n)  = F.Neg $ F.Nom n
     unNNF (SVar v)    = F.SVar v
     unNNF (NegSVar v) = F.Neg $ F.SVar v
-    unNNF (f1 :&: f2) = (unNNF f1) F.:&: (unNNF f2)
-    unNNF (f1 :|: f2) = (unNNF f1) F.:|: (unNNF f2)
+    unNNF (Disj [f])  = unNNF f
+    unNNF (Disj fs)   = foldr1 (F.:|:) $ map unNNF fs
+    unNNF (Conj [f])  = unNNF f
+    unNNF (Conj fs)   = foldr1 (F.:&:) $ map unNNF fs
     unNNF (Diam r f)  = F.Diam r (unNNF f)
     unNNF (Box  r f)  = F.Box  r (unNNF f)
     unNNF (At n f)    = F.At n (unNNF f)
@@ -87,8 +87,8 @@ data AtFormulaCases f r = Cases{
     atNegProp ::              f (At Nom (Neg Prop)) -> r,
     atNegNom  ::              f (At Nom (Neg Nom))  -> r,
     --
-    atConj    :: forall a b . f (At Nom (a :&: b))  -> r,
-    atDisj    :: forall a b . f (At Nom (a :|: b))  -> r,
+    atConj    :: forall a b . f (At Nom Conj)       -> r,
+    atDisj    :: forall a b . f (At Nom Disj)       -> r,
     --
     atDiamNom ::              f (At Nom (Diam Nom)) -> r,
     atDiamF   :: forall a   . f (At Nom (Diam a))   -> r,
@@ -109,8 +109,8 @@ instance CaseAnalysis (Formula nom prop rel var (At Nom f)) (AtFormulaCases (For
     doCase f@(At _ (NegTop))            = flip atNegTop  f
     doCase f@(At _ (NegProp _))         = flip atNegProp f
     doCase f@(At _ (NegNom _))          = flip atNegNom  f
-    doCase f@(At _ (_ :&: _))           = flip atConj    f
-    doCase f@(At _ (_ :|: _))           = flip atDisj    f
+    doCase f@(At _ (Conj _))            = flip atConj    f
+    doCase f@(At _ (Disj _))            = flip atDisj    f
     doCase f@(At _ (Diam _ (Nom _)))    = flip atDiamNom f
     doCase   (At i (Diam r (Opaque f))) = doCase (At i $ Diam r f)
     doCase f@(At _ (Diam _ _))          = flip atDiamF   f
@@ -135,28 +135,35 @@ nnfAtFormula f = flip maybeAddPrefix (unsafeFromF . F.nnf $ f)
 
 
 unsafeFromF :: F.Formula nom prop rel var -> Formula nom prop rel var Opaque
-unsafeFromF        F.Top       = Opaque Top
-unsafeFromF (F.Neg F.Top)      = Opaque NegTop
-unsafeFromF        (F.Prop p)  = Opaque $ Prop p
-unsafeFromF (F.Neg (F.Prop p)) = Opaque $ NegProp p
-unsafeFromF        (F.Nom n)   = Opaque $ Nom n
-unsafeFromF (F.Neg (F.Nom n))  = Opaque $ NegNom n
-unsafeFromF        (F.SVar v)  = Opaque $ SVar v
-unsafeFromF (F.Neg (F.SVar v)) = Opaque $ NegSVar v
-unsafeFromF (f1 F.:&: f2)      = let conj = \(Opaque f1') (Opaque f2') -> Opaque (f1' :&: f2')
-                                 in  conj (unsafeFromF f1) (unsafeFromF f2)
-unsafeFromF (f1 F.:|: f2)      = let disj = \(Opaque f1') (Opaque f2') -> Opaque (f1' :|: f2')
-                                 in  disj (unsafeFromF f1) (unsafeFromF f2)
-unsafeFromF (F.Diam r f)       = let diam = \(Opaque f') -> Opaque (Diam r f')
-                                 in  diam (unsafeFromF f)
-unsafeFromF (F.Box  r f)       = let box  = \(Opaque f') -> Opaque (Box r f')
-                                 in  box (unsafeFromF f)
-unsafeFromF (F.At n f)         = let at  = \(Opaque f') -> Opaque (At   n f')
-                                 in  at (unsafeFromF f)
-unsafeFromF (F.Atv v f)        = let atv = \(Opaque f') -> Opaque (Atv  v f')
-                                 in  atv (unsafeFromF f)
-unsafeFromF (F.Down v f)       = let down = \(Opaque f') -> Opaque (Down v f')
-                                 in  down (unsafeFromF f)
+unsafeFromF          F.Top       = Opaque Top
+unsafeFromF   (F.Neg F.Top)      = Opaque NegTop
+unsafeFromF          (F.Prop p)  = Opaque $ Prop p
+unsafeFromF   (F.Neg (F.Prop p)) = Opaque $ NegProp p
+unsafeFromF          (F.Nom n)   = Opaque $ Nom n
+unsafeFromF   (F.Neg (F.Nom n))  = Opaque $ NegNom n
+unsafeFromF          (F.SVar v)  = Opaque $ SVar v
+unsafeFromF   (F.Neg (F.SVar v)) = Opaque $ NegSVar v
+unsafeFromF f@(_ F.:&: _)        = Opaque . Conj . map unsafeFromF $ listifyC f
+unsafeFromF f@(_ F.:|: _)        = Opaque . Disj . map unsafeFromF $ listifyD f
+unsafeFromF   (F.Diam r f)       = let diam = \(Opaque f') -> Opaque (Diam r f')
+                                   in  diam (unsafeFromF f)
+unsafeFromF   (F.Box  r f)       = let box  = \(Opaque f') -> Opaque (Box r f')
+                                   in  box (unsafeFromF f)
+unsafeFromF   (F.At n f)         = let at  = \(Opaque f') -> Opaque (At   n f')
+                                   in  at (unsafeFromF f)
+unsafeFromF   (F.Atv v f)        = let atv = \(Opaque f') -> Opaque (Atv  v f')
+                                   in  atv (unsafeFromF f)
+unsafeFromF   (F.Down v f)       = let down = \(Opaque f') -> Opaque (Down v f')
+                                   in  down (unsafeFromF f)
+
+listifyD :: F.Formula nom prop rel var -> [F.Formula nom prop rel var]
+listifyD (f1 F.:|: f2) = listifyC f1 ++ listifyC f2
+listifyD f             = [f]
+
+listifyC :: F.Formula nom prop rel var -> [F.Formula nom prop rel var]
+listifyC (f1 F.:&: f2) = listifyD f1 ++ listifyD f2
+listifyC f             = [f]
+
 
 data PosLit nom prop rel var where
     EqPL   :: Formula nom prop rel var (At Nom Nom)        -> PosLit nom prop rel var
@@ -253,14 +260,14 @@ instance HasSubformula (Formula nom prop rel var) (At a f) f where
 instance HasSubformula (Formula nom prop rel var) (Down f) f where
     subf (Down _ f) = f
 
-class HasSubformulas f a b1 b2 | a -> b1, a -> b2 where
-    subfs :: f a -> (f b1, f b2)
+class HasSubformulas f a where
+    subfs :: f a -> [f Opaque]
 
-instance HasSubformulas (Formula nom prop rel var) (f1 :&: f2) f1 f2 where
-    subfs (f1 :&: f2) = (f1, f2)
+instance HasSubformulas (Formula nom prop rel var) Conj where
+    subfs (Conj fs) = map opaque fs
 
-instance HasSubformulas (Formula nom prop rel var) (f1 :|: f2) f1 f2 where
-    subfs (f1 :|: f2) = (f1, f2)
+instance HasSubformulas (Formula nom prop rel var) Disj where
+    subfs (Disj fs) = map opaque fs
 
 
 class Flatten f flattened | f -> flattened where
@@ -339,14 +346,6 @@ instance Negation (Formula nom prop rel var) SVar (Neg SVar) where
 
 instance Negation (Formula nom prop rel var) (Neg SVar) SVar where
     neg (NegSVar x) = SVar x
-
-instance (Negation (Formula nom prop rel var) a a', Negation (Formula nom prop rel var) b b')
-       => Negation (Formula nom prop rel var) (a :&: b) (a' :|: b') where
-    neg (l :&: r) = neg l :|: neg r
-
-instance (Negation (Formula nom prop rel var) a a', Negation (Formula nom prop rel var) b b')
-       => Negation (Formula nom prop rel var) (a :|: b) (a' :&: b') where
-    neg (l :|: r) = neg l :&: neg r
 
 instance Negation (Formula nom prop rel var) a b => Negation (Formula nom prop rel var) (Diam a) (Box b) where
     neg (Diam r f) = Box r (neg f)
