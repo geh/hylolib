@@ -13,6 +13,7 @@ module Logics.HyLo.Formula.NNF(
 where
 
 import Test.QuickCheck(Arbitrary(..))
+import Control.Monad(liftM)
 
 import Logics.HyLo.Signature(HasSignature(..))
 import qualified Logics.HyLo.Formula as F(Formula(..), nnf, freeVars)
@@ -47,6 +48,9 @@ data Formula nom prop rel var f where
 
 instance (Eq nom, Eq prop, Eq rel, Eq var) => Eq (Formula nom prop rel var f) where
     f1 == f2 = unNNF f1 == unNNF f2
+
+instance (Ord nom, Ord prop, Ord rel, Ord var) => Ord (Formula nom prop rel var f) where
+    compare f1 f2 = compare (unNNF f1) (unNNF f2)
 
 instance (Show nom, Show prop, Show rel, Show var) => Show (Formula nom prop rel var f) where
     show = show . unNNF
@@ -205,10 +209,10 @@ doCasePL = doCase
 class HasLabel a nom | a -> nom where
     label :: a -> nom
 
-instance HasLabel (Formula nom prop rel var (At Nom f)) nom where
-    label (At n _) = n
+instance HasLabel (Formula nom prop rel var (At Nom f)) (Formula nom prop rel var Nom) where
+    label (At n _) = Nom n
 
-instance HasLabel (PosLit nom prop rel var) nom where
+instance HasLabel (PosLit nom prop rel var) (Formula nom prop rel var Nom) where
     label f = doCasePL f label label label
 
 
@@ -364,77 +368,84 @@ instance Negation (Formula nom prop rel var) a b => Negation (Formula nom prop r
 -- QuickCheck stuff                   -
 ---------------------------------------
 
-
-instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
-      => Arbitrary (Formula nom prop rel var (At Nom Opaque)) where
-    arbitrary   = do f <- arbitrary
-                     i <- arbitrary
-                     let sentence = foldr F.Down f (F.freeVars f)
-                     return (nnfAtFormula sentence i)
-    --
-    coarbitrary = coarbitrary . unNNF
-
 instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
       => Arbitrary (Formula nom prop rel var Opaque) where
-    arbitrary   = do at_f <- arbitrary
-                     return $ subf (at_f :: Formula nom prop rel var (At Nom Opaque))
+    arbitrary   = do f <- arbitrary
+                     let sentence = foldr F.Down f (F.freeVars f)
+                     return (subf $ nnfAtFormula sentence undefined)
+    --
     coarbitrary = coarbitrary . unNNF
 
-instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
-      => Arbitrary (Formula nom prop rel var (At Nom Nom)) where
-    arbitrary = do i <- arbitrary
-                   j <- arbitrary
-                   return $ At i (Nom j)
+instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var)
+      => Arbitrary (Formula nom prop rel var Prop) where
+    arbitrary = liftM Prop arbitrary
+    --
+    coarbitrary = coarbitrary . unNNF
+
+instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var)
+      => Arbitrary (Formula nom prop rel var Nom) where
+    arbitrary = liftM Nom arbitrary
+    --
+    coarbitrary = coarbitrary . unNNF
+
+instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var)
+      => Arbitrary (Formula nom prop rel var SVar) where
+    arbitrary = liftM SVar arbitrary
+    --
+    coarbitrary = coarbitrary . unNNF
+
+instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var)
+      => Arbitrary (Formula nom prop rel var (Neg Prop)) where
+    arbitrary = liftM NegProp arbitrary
+    --
+    coarbitrary = coarbitrary . unNNF
+
+instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var)
+      => Arbitrary (Formula nom prop rel var (Neg Nom)) where
+    arbitrary = liftM NegNom arbitrary
+    --
+    coarbitrary = coarbitrary . unNNF
+
+instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var)
+      => Arbitrary (Formula nom prop rel var (Neg SVar)) where
+    arbitrary = liftM NegSVar arbitrary
+    --
+    coarbitrary = coarbitrary . unNNF
+
+instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Arbitrary (Formula nom prop rel var f))
+      => Arbitrary (Formula nom prop rel var (At Nom f)) where
+    arbitrary   = do f <- arbitrary
+                     i <- arbitrary
+                     return $ At i f
+    --
+    coarbitrary = coarbitrary . unNNF
+
+instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Arbitrary (Formula nom prop rel var f))
+      => Arbitrary (Formula nom prop rel var (Diam f)) where
+    arbitrary   = do f <- arbitrary
+                     r <- arbitrary
+                     return $ Diam r f
+    --
+    coarbitrary = coarbitrary . unNNF
+
+instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Arbitrary (Formula nom prop rel var f))
+      => Arbitrary (Formula nom prop rel var (Box f)) where
+    arbitrary   = do f <- arbitrary
+                     r <- arbitrary
+                     return $ Box r f
     --
     coarbitrary = coarbitrary . unNNF
 
 instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
-      => Arbitrary (Formula nom prop rel var (At Nom (Neg Nom))) where
-    arbitrary = do i <- arbitrary
-                   j <- arbitrary
-                   return $ At i (NegNom j)
+      => Arbitrary (Formula nom prop rel var Disj) where
+    arbitrary   = do fs <- arbitrary
+                     return $ Disj (fs :: [Formula nom prop rel var Opaque])
     --
     coarbitrary = coarbitrary . unNNF
 
 instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
-      => Arbitrary (Formula nom prop rel var (At Nom Prop)) where
-    arbitrary = do i <- arbitrary
-                   p <- arbitrary
-                   return $ At i (Prop p)
-    --
-    coarbitrary = coarbitrary . unNNF
-
-instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
-      => Arbitrary (Formula nom prop rel var (At Nom (Neg Prop))) where
-    arbitrary = do i <- arbitrary
-                   p <- arbitrary
-                   return $ At i (NegProp p)
-    --
-    coarbitrary = coarbitrary . unNNF
-
-instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
-      => Arbitrary (Formula nom prop rel var (At Nom (Diam Nom))) where
-    arbitrary = do i <- arbitrary
-                   r <- arbitrary
-                   j <- arbitrary
-                   return $ At i (Diam r $ Nom j)
-    --
-    coarbitrary = coarbitrary . unNNF
-
-instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
-      => Arbitrary (Formula nom prop rel var (At Nom (Diam Opaque))) where
-    arbitrary = do i <- arbitrary
-                   r <- arbitrary
-                   f <- arbitrary
-                   return $ At i (Diam r f)
-    --
-    coarbitrary = coarbitrary . unNNF
-
-instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
-      => Arbitrary (Formula nom prop rel var (At Nom (Box Opaque))) where
-    arbitrary = do i <- arbitrary
-                   r <- arbitrary
-                   f <- arbitrary
-                   return $ At i (Box r f)
+      => Arbitrary (Formula nom prop rel var Conj) where
+    arbitrary   = do fs <- arbitrary
+                     return $ Conj (fs :: [Formula nom prop rel var Opaque])
     --
     coarbitrary = coarbitrary . unNNF
