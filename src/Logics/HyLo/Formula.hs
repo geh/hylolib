@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
-module Logics.HyLo.Formula(Formula(..), nnf, composeFold, freeVars)
+module Logics.HyLo.Formula(Formula(..), nnf, composeFold, composeMap, mapSig, freeVars)
 
 where
 
@@ -144,6 +144,49 @@ composeFold zero combine g = \e -> case e of
     E f        -> g f
     Down _ f   -> g f
     _          -> zero
+
+composeMap :: (Formula nom prop rel var -> Formula nom prop rel var) ->
+              (Formula nom prop rel var -> Formula nom prop rel var) ->
+              (Formula nom prop rel var -> Formula nom prop rel var)
+composeMap baseCase g = \e -> case e of
+    Neg f      -> Neg (g f)
+    l   :&:  r -> g l   :&:  g r
+    l   :|:  r -> g l   :|:  g r
+    l  :-->: r -> g l  :-->: g r
+    l :<-->: r -> g l :<-->: g r
+    Diam _ f   -> g f
+    Box  _ f   -> g f
+    At   _ f   -> g f
+    Atv  _ f   -> g f
+    A f        -> g f
+    E f        -> g f
+    Down _ f   -> g f
+    f          -> baseCase f
+
+mapSig :: (nom  -> nom')
+       -> (prop -> prop')
+       -> (rel -> rel')
+       -> (var -> var')
+       -> Formula nom  prop  rel  var
+       -> Formula nom' prop' rel' var'
+mapSig _  _  _  _   Top         = Top
+mapSig _  _  _  _   Bot         = Bot
+mapSig _  mp _  _  (Prop p)     = Prop $ mp p
+mapSig mn _  _  _  (Nom  i)     = Nom  $ mn i
+mapSig _  _  _  mv (SVar x)     = SVar $ mv x
+mapSig mn mp mr mv (Neg f)      = Neg  $ mapSig mn mp mr mv f
+mapSig mn mp mr mv (f :&: g)    = mapSig mn mp mr mv f :&: mapSig mn mp mr mv g
+mapSig mn mp mr mv (f :|: g)    = mapSig mn mp mr mv f :|: mapSig mn mp mr mv g
+mapSig mn mp mr mv (f :-->: g)  = mapSig mn mp mr mv f :-->: mapSig mn mp mr mv g
+mapSig mn mp mr mv (f :<-->: g) = mapSig mn mp mr mv f :<-->: mapSig mn mp mr mv g
+mapSig mn mp mr mv (Diam r f)   = Diam (mr r) $ mapSig mn mp mr mv f
+mapSig mn mp mr mv (Box  r f)   = Box  (mr r) $ mapSig mn mp mr mv f
+mapSig mn mp mr mv (At   i f)   = At   (mn i) $ mapSig mn mp mr mv f
+mapSig mn mp mr mv (Atv  x f)   = Atv  (mv x) $ mapSig mn mp mr mv f
+mapSig mn mp mr mv (A f)        = A $ mapSig mn mp mr mv f
+mapSig mn mp mr mv (E f)        = E $ mapSig mn mp mr mv f
+mapSig mn mp mr mv (Down  x f)  = Down (mv x) $ mapSig mn mp mr mv f
+
 
 freeVars :: Eq var => Formula nom prop rel var -> [var]
 freeVars (SVar x)   = [x]
