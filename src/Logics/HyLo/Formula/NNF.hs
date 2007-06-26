@@ -16,7 +16,7 @@ import Test.QuickCheck(Arbitrary(..))
 import Control.Monad(liftM)
 
 import Logics.HyLo.Signature(HasSignature(..))
-import qualified Logics.HyLo.Formula as F(Formula(..), nnf, freeVars)
+import qualified Logics.HyLo.Formula as F(Formula(..), nnf, composeMap, mapSig, freeVars)
 
 import Logics.HyLo.Formula.NNF.TypeLevel
 
@@ -29,7 +29,7 @@ data Formula nom prop rel var f where
     Prop    :: prop                         -> Formula nom prop rel var Prop
     SVar    :: var                          -> Formula nom prop rel var SVar
     NegTop  ::                                 Formula nom prop rel var (Neg Top)
-    NegNom  :: nom                          -> Formula nom prop rel var (Neg Nom)
+    NegNom  :: nom                         -> Formula nom prop rel var (Neg Nom)
     NegProp :: prop                         -> Formula nom prop rel var (Neg Prop)
     NegSVar :: var                          -> Formula nom prop rel var (Neg SVar)
     Disj    :: [Formula nom prop rel var f] -> Formula nom prop rel var Disj
@@ -54,6 +54,17 @@ instance (Ord nom, Ord prop, Ord rel, Ord var) => Ord (Formula nom prop rel var 
 
 instance (Show nom, Show prop, Show rel, Show var) => Show (Formula nom prop rel var f) where
     show = show . unNNF
+
+data P = P deriving Show
+data N = N deriving Show
+data X = X deriving Show
+data R = R deriving Show
+
+showDebug :: Formula nom prop rel var f -> String
+showDebug = showDebugF . unNNF
+
+showDebugF :: F.Formula nom prop rel var -> String
+showDebugF = show . F.mapSig (const N) (const P) (const R) (const X)
 
 instance NNF (Formula nom prop rel var f) nom prop rel var where
     unNNF  Top        = F.Top
@@ -83,22 +94,22 @@ class CaseAnalysis a b | b -> a, a -> b where
 
 
 data AtFormulaCases f r = Cases{
-    atTop     ::              f (At Nom Top)        -> r,
-    atProp    ::              f (At Nom Prop)       -> r,
-    atNom     ::              f (At Nom Nom)        -> r,
+    atTop     ::            f (At Nom Top)        -> r,
+    atProp    ::            f (At Nom Prop)       -> r,
+    atNom     ::            f (At Nom Nom)        -> r,
     --
-    atNegTop  ::              f (At Nom (Neg Top))  -> r,
-    atNegProp ::              f (At Nom (Neg Prop)) -> r,
-    atNegNom  ::              f (At Nom (Neg Nom))  -> r,
+    atNegTop  ::            f (At Nom (Neg Top))  -> r,
+    atNegProp ::            f (At Nom (Neg Prop)) -> r,
+    atNegNom  ::            f (At Nom (Neg Nom))  -> r,
     --
-    atConj    :: forall a b . f (At Nom Conj)       -> r,
-    atDisj    :: forall a b . f (At Nom Disj)       -> r,
+    atConj    ::            f (At Nom Conj)       -> r,
+    atDisj    ::            f (At Nom Disj)       -> r,
     --
-    atDiamNom ::              f (At Nom (Diam Nom)) -> r,
-    atDiamF   :: forall a   . f (At Nom (Diam a))   -> r,
-    atBoxF    :: forall a   . f (At Nom (Box a))    -> r,
+    atDiamNom ::            f (At Nom (Diam Nom)) -> r,
+    atDiamF   :: forall a . f (At Nom (Diam a))   -> r,
+    atBoxF    :: forall a . f (At Nom (Box a))    -> r,
     --
-    atDownF   :: forall a   . f (At Nom (Down a))   -> r
+    atDownF   :: forall a . f (At Nom (Down a))   -> r
 }
 
 
@@ -122,7 +133,7 @@ instance CaseAnalysis (Formula nom prop rel var (At Nom f)) (AtFormulaCases (For
     doCase f@(At _ (Down _ _))          = flip atDownF   f
     doCase   (At _ f@(At _ _))          = doCase f
     doCase   (At i (Opaque f))          = doCase (At i f)
-    doCase _                            = error "doCase: Not a valid case!"
+    doCase f                            = error $ "doCase: Not a valid case: " ++ showDebug f
 
 
 
@@ -141,6 +152,8 @@ nnfAtFormula f = flip maybeAddPrefix (unsafeFromF . F.nnf $ f)
 unsafeFromF :: F.Formula nom prop rel var -> Formula nom prop rel var Opaque
 unsafeFromF          F.Top       = Opaque Top
 unsafeFromF   (F.Neg F.Top)      = Opaque NegTop
+unsafeFromF          F.Bot       = Opaque NegTop
+unsafeFromF   (F.Neg F.Bot)      = Opaque Top
 unsafeFromF          (F.Prop p)  = Opaque $ Prop p
 unsafeFromF   (F.Neg (F.Prop p)) = Opaque $ NegProp p
 unsafeFromF          (F.Nom n)   = Opaque $ Nom n
@@ -159,6 +172,7 @@ unsafeFromF   (F.Atv v f)        = let atv = \(Opaque f') -> Opaque (Atv  v f')
                                    in  atv (unsafeFromF f)
 unsafeFromF   (F.Down v f)       = let down = \(Opaque f') -> Opaque (Down v f')
                                    in  down (unsafeFromF f)
+unsafeFromF f                    = error $ "unsafeFromF: Unexpected formula: " ++ showDebugF f
 
 listifyD :: F.Formula nom prop rel var -> [F.Formula nom prop rel var]
 listifyD (f1 F.:|: f2) = listifyC f1 ++ listifyC f2
@@ -372,9 +386,15 @@ instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
       => Arbitrary (Formula nom prop rel var Opaque) where
     arbitrary   = do f <- arbitrary
                      let sentence = foldr F.Down f (F.freeVars f)
-                     return (subf $ nnfAtFormula sentence undefined)
+                     return (subf $ nnfAtFormula (removeUniversals sentence) undefined)
     --
     coarbitrary = coarbitrary . unNNF
+
+removeUniversals :: F.Formula nom prop rel var -> F.Formula nom prop rel var
+removeUniversals (F.A f) = removeUniversals f
+removeUniversals (F.E f) = removeUniversals f
+removeUniversals f       = F.composeMap id removeUniversals f
+
 
 instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var)
       => Arbitrary (Formula nom prop rel var Prop) where
