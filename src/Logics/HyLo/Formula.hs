@@ -154,13 +154,13 @@ composeMap baseCase g = \e -> case e of
     l   :|:  r -> g l   :|:  g r
     l  :-->: r -> g l  :-->: g r
     l :<-->: r -> g l :<-->: g r
-    Diam _ f   -> g f
-    Box  _ f   -> g f
-    At   _ f   -> g f
-    Atv  _ f   -> g f
-    A f        -> g f
-    E f        -> g f
-    Down _ f   -> g f
+    Diam r f   -> Diam r (g f)
+    Box  r f   -> Box  r (g f)
+    At   i f   -> At  i (g f)
+    Atv  x f   -> Atv x (g f)
+    A f        -> A (g f)
+    E f        -> E (g f)
+    Down x f   -> Down x (g f)
     f          -> baseCase f
 
 mapSig :: (nom  -> nom')
