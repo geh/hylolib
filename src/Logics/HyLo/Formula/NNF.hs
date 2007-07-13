@@ -378,6 +378,24 @@ instance Negation (Formula nom prop rel var) a b => Negation (Formula nom prop r
 instance Negation (Formula nom prop rel var) a b => Negation (Formula nom prop rel var) (Down a) (Down b) where
     neg (Down x f) = Down x (neg f)
 
+instance Negation (Formula nom prop rel var) Opaque Opaque where
+    neg (Opaque   Top)        = Opaque NegTop
+    neg (Opaque  (Nom  i))    = Opaque $ NegNom i
+    neg (Opaque  (Prop p))    = Opaque $ NegProp p
+    neg (Opaque  (SVar x))    = Opaque $ NegSVar x
+    neg (Opaque   NegTop)     = Opaque $ Top
+    neg (Opaque  (NegNom  i)) = Opaque $ Nom i
+    neg (Opaque  (NegProp p)) = Opaque $ Prop p
+    neg (Opaque  (NegSVar x)) = Opaque $ SVar x
+    neg (Opaque  (Disj fs))   = Opaque . Conj $ map (neg . opaque) fs
+    neg (Opaque  (Conj fs))   = Opaque . Disj $ map (neg . opaque) fs
+    neg (Opaque  (Diam r f))  = Opaque $ Box  r (neg . opaque $ f)
+    neg (Opaque  (Box  r f))  = Opaque $ Diam r (neg . opaque $ f)
+    neg (Opaque  (At   i f))  = Opaque $ At   i (neg . opaque $ f)
+    neg (Opaque  (Atv  x f))  = Opaque $ Atv  x (neg . opaque $ f)
+    neg (Opaque  (Down x f))  = Opaque $ Down x (neg . opaque $ f)
+    neg (Opaque f@Opaque{})   = neg f
+
 ---------------------------------------
 -- QuickCheck stuff                   -
 ---------------------------------------
@@ -395,6 +413,10 @@ removeUniversals (F.A f) = removeUniversals f
 removeUniversals (F.E f) = removeUniversals f
 removeUniversals f       = F.composeMap id removeUniversals f
 
+instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var)
+      => Arbitrary (Formula nom prop rel var Top) where
+    arbitrary   = return Top
+    coarbitrary = const $ coarbitrary ()
 
 instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var)
       => Arbitrary (Formula nom prop rel var Prop) where
