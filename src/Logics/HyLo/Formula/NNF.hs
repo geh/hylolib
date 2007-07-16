@@ -8,7 +8,10 @@ module Logics.HyLo.Formula.NNF(
     PosLit, -- asPosLit,
     CaseAnalysis(..), doCasePL,
     Formula(..),
-    opaque, nnfAtFormula)
+    opaque, nnfAtFormula,
+    --
+    metaprop_readShow_Opaque,      prop_readShow_Opaque,
+    metaprop_readShow_AtNomOpaque, prop_readShow_AtNomOpaque)
 
 where
 
@@ -16,6 +19,8 @@ import Test.QuickCheck(Arbitrary(..))
 import Control.Monad(liftM)
 
 import Logics.HyLo.Signature(HasSignature(..))
+import Logics.HyLo.Signature.Simple(PropSymbol, NomSymbol, RelSymbol, StateVar)
+
 import qualified Logics.HyLo.Formula as F(Formula(..), nnf, composeMap, mapSig, freeVars)
 
 import Logics.HyLo.Formula.NNF.TypeLevel
@@ -29,7 +34,7 @@ data Formula nom prop rel var f where
     Prop    :: prop                         -> Formula nom prop rel var Prop
     SVar    :: var                          -> Formula nom prop rel var SVar
     NegTop  ::                                 Formula nom prop rel var (Neg Top)
-    NegNom  :: nom                         -> Formula nom prop rel var (Neg Nom)
+    NegNom  :: nom                          -> Formula nom prop rel var (Neg Nom)
     NegProp :: prop                         -> Formula nom prop rel var (Neg Prop)
     NegSVar :: var                          -> Formula nom prop rel var (Neg SVar)
     Disj    :: [Formula nom prop rel var f] -> Formula nom prop rel var Disj
@@ -65,6 +70,15 @@ showDebug = showDebugF . unNNF
 
 showDebugF :: F.Formula nom prop rel var -> String
 showDebugF = show . F.mapSig (const N) (const P) (const R) (const X)
+
+instance (Read nom, Read prop, Read rel, Read var) => Read (Formula nom prop rel var Opaque) where
+    readsPrec p s = [(f', s') | (f, s') <- readsPrec p s, f' <- unsafeFromF f]
+
+instance (Read nom, Read prop, Read rel, Read var) => Read (Formula nom prop rel var (At Nom Opaque)) where
+    readsPrec p s = [(f', s') | (f, s') <- readsPrec p s, f' <- asAtOpaque f]
+        where asAtOpaque :: Formula nom prop rel var Opaque -> [Formula nom prop rel var (At Nom Opaque)]
+              asAtOpaque (Opaque f@(At _ _)) = [onSubf opaque f]
+              asAtOpaque  _                  = []
 
 instance NNF (Formula nom prop rel var f) nom prop rel var where
     unNNF  Top        = F.Top
@@ -146,40 +160,41 @@ maybeAddPrefix _ (Opaque (At n f)) = At n (opaque f)
 maybeAddPrefix i  opaque_f         = At i  opaque_f
 
 nnfAtFormula :: (F.Formula nom prop rel var) -> nom -> Formula nom prop rel var (At Nom Opaque)
-nnfAtFormula f = flip maybeAddPrefix (unsafeFromF . F.nnf $ f)
+nnfAtFormula f = flip maybeAddPrefix (get . unsafeFromF . F.nnf $ f)
+    where get = maybe (error $ "nnfAtFormula: Unexpected formula: " ++ showDebugF f) id
 
 
-unsafeFromF :: F.Formula nom prop rel var -> Formula nom prop rel var Opaque
-unsafeFromF          F.Top       = Opaque Top
-unsafeFromF   (F.Neg F.Top)      = Opaque NegTop
-unsafeFromF          F.Bot       = Opaque NegTop
-unsafeFromF   (F.Neg F.Bot)      = Opaque Top
-unsafeFromF          (F.Prop p)  = Opaque $ Prop p
-unsafeFromF   (F.Neg (F.Prop p)) = Opaque $ NegProp p
-unsafeFromF          (F.Nom n)   = Opaque $ Nom n
-unsafeFromF   (F.Neg (F.Nom n))  = Opaque $ NegNom n
-unsafeFromF          (F.SVar v)  = Opaque $ SVar v
-unsafeFromF   (F.Neg (F.SVar v)) = Opaque $ NegSVar v
-unsafeFromF f@(_ F.:&: _)        = Opaque . Conj . map unsafeFromF $ listifyC f
-unsafeFromF f@(_ F.:|: _)        = Opaque . Disj . map unsafeFromF $ listifyD f
+unsafeFromF :: Monad m => F.Formula nom prop rel var -> m (Formula nom prop rel var Opaque)
+unsafeFromF          F.Top       = return $ Opaque Top
+unsafeFromF   (F.Neg F.Top)      = return $ Opaque NegTop
+unsafeFromF          F.Bot       = return $ Opaque NegTop
+unsafeFromF   (F.Neg F.Bot)      = return $ Opaque Top
+unsafeFromF          (F.Prop p)  = return $ Opaque (Prop p)
+unsafeFromF   (F.Neg (F.Prop p)) = return $ Opaque (NegProp p)
+unsafeFromF          (F.Nom n)   = return $ Opaque (Nom n)
+unsafeFromF   (F.Neg (F.Nom n))  = return $ Opaque (NegNom n)
+unsafeFromF          (F.SVar v)  = return $ Opaque (SVar v)
+unsafeFromF   (F.Neg (F.SVar v)) = return $ Opaque (NegSVar v)
+unsafeFromF f@(_ F.:&: _)        = (Opaque . Conj)  `liftM` (mapM unsafeFromF $ listifyC f)
+unsafeFromF f@(_ F.:|: _)        = (Opaque . Disj)  `liftM` (mapM unsafeFromF $ listifyD f)
 unsafeFromF   (F.Diam r f)       = let diam = \(Opaque f') -> Opaque (Diam r f')
-                                   in  diam (unsafeFromF f)
+                                   in  diam `liftM` (unsafeFromF f)
 unsafeFromF   (F.Box  r f)       = let box  = \(Opaque f') -> Opaque (Box r f')
-                                   in  box (unsafeFromF f)
+                                   in  box `liftM` (unsafeFromF f)
 unsafeFromF   (F.At n f)         = let at  = \(Opaque f') -> Opaque (At   n f')
-                                   in  at (unsafeFromF f)
+                                   in  at `liftM` (unsafeFromF f)
 unsafeFromF   (F.Atv v f)        = let atv = \(Opaque f') -> Opaque (Atv  v f')
-                                   in  atv (unsafeFromF f)
+                                   in  atv `liftM` (unsafeFromF f)
 unsafeFromF   (F.Down v f)       = let down = \(Opaque f') -> Opaque (Down v f')
-                                   in  down (unsafeFromF f)
-unsafeFromF f                    = error $ "unsafeFromF: Unexpected formula: " ++ showDebugF f
+                                   in  down `liftM` (unsafeFromF f)
+unsafeFromF f                    = fail $ "unsafeFromF: Unexpected formula: " ++ showDebugF f
 
 listifyD :: F.Formula nom prop rel var -> [F.Formula nom prop rel var]
-listifyD (f1 F.:|: f2) = listifyC f1 ++ listifyC f2
+listifyD (f1 F.:|: f2) = listifyD f1 ++ listifyD f2
 listifyD f             = [f]
 
 listifyC :: F.Formula nom prop rel var -> [F.Formula nom prop rel var]
-listifyC (f1 F.:&: f2) = listifyD f1 ++ listifyD f2
+listifyC (f1 F.:&: f2) = listifyC f1 ++ listifyC f2
 listifyC f             = [f]
 
 
@@ -491,3 +506,33 @@ instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
                      return $ Conj (fs :: [Formula nom prop rel var Opaque])
     --
     coarbitrary = coarbitrary . unNNF
+
+
+metaprop_readShow_NNF :: (Show      (Formula nom prop rel var f),
+                          Read      (Formula nom prop rel var f),
+                          Eq        (Formula nom prop rel var f),
+                          Arbitrary (Formula nom prop rel var f))
+                      => Formula nom prop rel var f -> Bool
+metaprop_readShow_NNF f = f == (read . show $ f)
+
+metaprop_readShow_Opaque :: (Show      (Formula nom prop rel var Opaque),
+                             Read      (Formula nom prop rel var Opaque),
+                             Eq        (Formula nom prop rel var Opaque),
+                             Arbitrary (Formula nom prop rel var Opaque))
+                          => Formula nom prop rel var Opaque -> Bool
+metaprop_readShow_Opaque = metaprop_readShow_NNF
+
+metaprop_readShow_AtNomOpaque :: (Show      (Formula nom prop rel var (At Nom Opaque)),
+                                  Read      (Formula nom prop rel var (At Nom Opaque)),
+                                  Eq        (Formula nom prop rel var (At Nom Opaque)),
+                                  Arbitrary (Formula nom prop rel var (At Nom Opaque)))
+                               => Formula nom prop rel var (At Nom Opaque) -> Bool
+metaprop_readShow_AtNomOpaque = metaprop_readShow_NNF
+
+type TestFormula f = Formula NomSymbol PropSymbol RelSymbol StateVar f
+
+prop_readShow_Opaque :: TestFormula Opaque -> Bool
+prop_readShow_Opaque = metaprop_readShow_Opaque
+
+prop_readShow_AtNomOpaque :: TestFormula (At Nom Opaque) -> Bool
+prop_readShow_AtNomOpaque = metaprop_readShow_AtNomOpaque
