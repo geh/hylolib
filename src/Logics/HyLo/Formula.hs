@@ -1,15 +1,17 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
 module Logics.HyLo.Formula(Formula(..), nnf, composeFold, composeMap, mapSig, freeVars,
                            --
-                           prop_readShow, metaprop_readShow_Formula)
+                           prop_read, metaprop_read_Formula)
 
 where
 
-import Test.QuickCheck(Arbitrary(..), oneof, sized, variant)
-import Control.Monad(liftM, liftM2, guard)
+import Test.QuickCheck( Arbitrary(..), oneof, sized, variant )
+import Control.Monad  ( liftM, liftM2 )
 
-import Text.ParserCombinators.ReadP(ReadP, readS_to_P, readP_to_S,
-                                    choice, (<++), between, string, skipSpaces, chainr1)
+import Text.Read ( Read(..) )
+
+import Text.ParserCombinators.ReadP( string, skipSpaces, )
+import Text.ParserCombinators.ReadPrec ( ReadPrec, (<++), choice, lift, prec, pfail, reset )
 
 import qualified Data.List as List(union, delete)
 
@@ -45,7 +47,7 @@ data Formula nom prop rel var =
              deriving(Eq, Ord)
 
 infixl 9 :&:, :|:
-infix 8 :<-->:
+infix  8 :<-->:
 infixr 8 :-->:
 
 instance (Ord nom, Ord prop, Ord rel) => HasSignature (Formula nom prop rel var) nom prop rel where
@@ -138,43 +140,53 @@ instance (Show nom, Show prop, Show rel, Show var) => Show (Formula nom prop rel
 
 
 instance (Read nom, Read prop, Read rel, Read var) => Read (Formula nom prop rel var) where
-    readsPrec = readP_to_S . readP
+    readPrec = choice [do t <- left; infixOps t,
+                       do t <- paren readPrec; infixOps t]
 
-readP :: (Read nom, Read prop, Read rel, Read var) => Int -> ReadP (Formula nom prop rel var)
-readP prec = choice [dimp prec, impl prec, disj prec, conj prec,
-                     diam prec, box  prec,
-                     at   prec, atv  prec,
-                     univ prec, exis prec,
-                     down prec,
-                     neg  prec,
-                     atom prec]
-             <++ between (token "(") (token ")") (readP 0)
-    where conj  p = guard (p == 0) >> infixP 2 "^"    (:&:)
-          disj  p = guard (p == 0) >> infixP 3 "v"    (:|:)
-          impl  p = guard (p == 0) >> infixP 5 "->"  (:-->:)
-          dimp  p = guard (p == 0) >> infixP 6 "<->" (:<-->:)
-          diam  _ = do token "<"; r <- readS_to_P reads; skipSpaces; token ">"; Diam r `liftM` readP 1
-          box   _ = do token "["; r <- readS_to_P reads; skipSpaces; token "]"; Box  r `liftM` readP 1
-          at    _ = do i <- nom; token ":"; At  i `liftM` readP 1
-          atv   _ = do x <- var; token ":"; Atv x `liftM` readP 1
-          univ  _ = do token "A"; A `liftM` readP 1
-          exis  _ = do token "E"; E `liftM` readP 1
-          down  _ = do token "down"; x <- var; token "."; Down x `liftM` readP 1
-          neg   _ = do token "-"; Neg `liftM` readP 1
-          atom  _ = choice [do token "true" ; return Top,
-                            do token "false"; return Bot,
-                            Prop `liftM` prop,
-                            Nom  `liftM` nom,
-                            SVar `liftM` var]
-          prop     = do p <- readS_to_P reads; skipSpaces; return p
-          nom      = do i <- readS_to_P reads; skipSpaces; return i
-          var      = do x <- readS_to_P reads; skipSpaces; return x
-          --
-          token  s      = string s >> skipSpaces
-          infixP p s op = do f1 <- readP p
-                             token s
-                             rest <- chainr1 (readP p) (token s >> return op)
-                             return $ f1 `op` rest
+
+left :: (Read nom, Read prop, Read rel, Read var) => ReadPrec (Formula nom prop rel var)
+left = choice [do token "true" ; return Top,
+               do token "false"; return Bot,
+               Prop `liftM` prop,
+               Nom  `liftM` nom,
+               SVar `liftM` var,
+               prec 9 $ do token "-"; Neg `liftM` readPrec,
+               prec 9 $ do i <- nom; token ":"; At  i `liftM` readPrec,
+               prec 9 $ do x <- var; token ":"; Atv x `liftM` readPrec,
+               prec 9 $ do token "<"; r <- readPrec; blanks; token ">"; Diam r `liftM` readPrec,
+               prec 9 $ do token "["; r <- readPrec; blanks; token "]"; Box  r `liftM` readPrec,
+               prec 9 $ do token "A"; A `liftM` readPrec,
+               prec 9 $ do token "E"; E `liftM` readPrec,
+               prec 9 $ do token "down"; x <- var; token "."; Down x `liftM` readPrec]
+    where prop = do p <- readPrec; blanks; return p
+          nom  = do i <- readPrec; blanks; return i
+          var  = do x <- readPrec; blanks; return x
+
+infixOps :: (Read nom, Read prop, Read rel, Read var) => Formula nom prop rel var -> ReadPrec (Formula nom prop rel var)
+infixOps f = first [onPrec 4 $ do token "^"  ; f' <- readPrec; infixOps (f   :&:  f'),
+                    onPrec 3 $ do token "v"  ; f' <- readPrec; infixOps (f   :|:  f'),
+                    onPrec 2 $ do token "->" ; f' <- readPrec; infixOps (f  :-->: f'),
+                    onPrec 1 $ do token "<->"; f' <- readPrec; infixOps (f :<-->: f'),
+                    return f]
+
+onPrec :: Int -> ReadPrec t -> ReadPrec t
+onPrec p a  = do r <- first [prec 0 $ Just `liftM` a,
+                             prec (p - 1) $ return Nothing,
+                             prec p $ Just `liftM` a]
+                 maybe pfail return r
+
+first :: [ReadPrec t] -> ReadPrec t
+first = foldr1 (<++)
+
+token :: String -> ReadPrec ()
+token s = lift (string s) >> blanks
+
+blanks :: ReadPrec ()
+blanks = lift skipSpaces
+
+paren :: ReadPrec a -> ReadPrec a
+paren a = do token "("; r <- reset a; token ")"; return r
+
 
 composeFold :: b -> (b -> b -> b) -> (Formula nom prop rel var -> b) -> (Formula nom prop rel var) -> b
 composeFold zero combine g = \e -> case e of
@@ -285,12 +297,12 @@ instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var) => Arbitr
     coarbitrary (E f)        = variant 15 . coarbitrary f
     coarbitrary (Down x f)   = variant 16 . coarbitrary x . coarbitrary f
 
-metaprop_readShow_Formula :: (Read nom,  Show nom,  Eq nom,
-                              Read prop, Show prop, Eq prop,
-                              Read rel,  Show rel,  Eq rel,
-                              Read var,  Show var,  Eq var)
+metaprop_read_Formula :: (Show nom,  Read nom,  Eq nom,
+                          Show prop, Read prop, Eq prop,
+                          Show rel,  Read rel,  Eq rel,
+                          Show var,  Read var,  Eq var)
                           => Formula nom prop rel var -> Bool
-metaprop_readShow_Formula f = (\fun -> (fun f) == (fun . read . show $ f)) show
+metaprop_read_Formula f = (\fun -> (fun f) == (fun . read . show $ f)) show
 
-prop_readShow :: Formula NomSymbol PropSymbol RelSymbol StateVar -> Bool
-prop_readShow = metaprop_readShow_Formula
+prop_read :: Formula NomSymbol PropSymbol RelSymbol StateVar -> Bool
+prop_read = metaprop_read_Formula

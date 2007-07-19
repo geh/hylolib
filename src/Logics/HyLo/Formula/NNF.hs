@@ -10,13 +10,15 @@ module Logics.HyLo.Formula.NNF(
     Formula(..),
     opaque, nnfAtFormula,
     --
-    metaprop_readShow_Opaque,      prop_readShow_Opaque,
-    metaprop_readShow_AtNomOpaque, prop_readShow_AtNomOpaque)
+    metaprop_read_Opaque,      prop_read_Opaque,
+    metaprop_read_AtNomOpaque, prop_read_AtNomOpaque)
 
 where
 
-import Test.QuickCheck(Arbitrary(..))
-import Control.Monad(liftM)
+import Test.QuickCheck( Arbitrary(..) )
+import Control.Monad  ( liftM )
+
+import Text.Read( Read(..) )
 
 import Logics.HyLo.Signature(HasSignature(..))
 import Logics.HyLo.Signature.Simple(PropSymbol, NomSymbol, RelSymbol, StateVar)
@@ -24,6 +26,7 @@ import Logics.HyLo.Signature.Simple(PropSymbol, NomSymbol, RelSymbol, StateVar)
 import qualified Logics.HyLo.Formula as F(Formula(..), nnf, composeMap, mapSig, freeVars)
 
 import Logics.HyLo.Formula.NNF.TypeLevel
+
 
 class NNF a nom prop rel var | a -> nom, a -> prop, a -> rel, a -> var where
     unNNF :: a -> F.Formula nom prop rel var
@@ -60,10 +63,10 @@ instance (Ord nom, Ord prop, Ord rel, Ord var) => Ord (Formula nom prop rel var 
 instance (Show nom, Show prop, Show rel, Show var) => Show (Formula nom prop rel var f) where
     show = show . unNNF
 
-data P = P deriving Show
-data N = N deriving Show
-data X = X deriving Show
-data R = R deriving Show
+data P = P deriving (Show, Read)
+data N = N deriving (Show, Read)
+data X = X deriving (Show, Read)
+data R = R deriving (Show, Read)
 
 showDebug :: Formula nom prop rel var f -> String
 showDebug = showDebugF . unNNF
@@ -72,13 +75,13 @@ showDebugF :: F.Formula nom prop rel var -> String
 showDebugF = show . F.mapSig (const N) (const P) (const R) (const X)
 
 instance (Read nom, Read prop, Read rel, Read var) => Read (Formula nom prop rel var Opaque) where
-    readsPrec p s = [(f', s') | (f, s') <- readsPrec p s, f' <- unsafeFromF f]
+    readPrec = unsafeFromF =<< readPrec
 
 instance (Read nom, Read prop, Read rel, Read var) => Read (Formula nom prop rel var (At Nom Opaque)) where
-    readsPrec p s = [(f', s') | (f, s') <- readsPrec p s, f' <- asAtOpaque f]
-        where asAtOpaque :: Formula nom prop rel var Opaque -> [Formula nom prop rel var (At Nom Opaque)]
-              asAtOpaque (Opaque f@(At _ _)) = [onSubf opaque f]
-              asAtOpaque  _                  = []
+    readPrec = asAtOpaque =<< readPrec
+        where asAtOpaque :: Monad m => Formula nom prop rel var Opaque -> m (Formula nom prop rel var (At Nom Opaque))
+              asAtOpaque (Opaque f@(At _ _)) = return $ onSubf opaque f
+              asAtOpaque  _                  = fail "Not an at-formula"
 
 instance NNF (Formula nom prop rel var f) nom prop rel var where
     unNNF  Top        = F.Top
@@ -508,31 +511,31 @@ instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
     coarbitrary = coarbitrary . unNNF
 
 
-metaprop_readShow_NNF :: (Show      (Formula nom prop rel var f),
-                          Read      (Formula nom prop rel var f),
-                          Eq        (Formula nom prop rel var f),
-                          Arbitrary (Formula nom prop rel var f))
+metaprop_read_NNF :: (Show      (Formula nom prop rel var f),
+                      Read      (Formula nom prop rel var f),
+                      Eq        (Formula nom prop rel var f),
+                      Arbitrary (Formula nom prop rel var f))
                       => Formula nom prop rel var f -> Bool
-metaprop_readShow_NNF f = f == (read . show $ f)
+metaprop_read_NNF f = f == (read . show $ f)
 
-metaprop_readShow_Opaque :: (Show      (Formula nom prop rel var Opaque),
-                             Read      (Formula nom prop rel var Opaque),
-                             Eq        (Formula nom prop rel var Opaque),
-                             Arbitrary (Formula nom prop rel var Opaque))
-                          => Formula nom prop rel var Opaque -> Bool
-metaprop_readShow_Opaque = metaprop_readShow_NNF
+metaprop_read_Opaque :: (Show      (Formula nom prop rel var Opaque),
+                         Read      (Formula nom prop rel var Opaque),
+                         Eq        (Formula nom prop rel var Opaque),
+                         Arbitrary (Formula nom prop rel var Opaque))
+                      => Formula nom prop rel var Opaque -> Bool
+metaprop_read_Opaque = metaprop_read_NNF
 
-metaprop_readShow_AtNomOpaque :: (Show      (Formula nom prop rel var (At Nom Opaque)),
-                                  Read      (Formula nom prop rel var (At Nom Opaque)),
-                                  Eq        (Formula nom prop rel var (At Nom Opaque)),
-                                  Arbitrary (Formula nom prop rel var (At Nom Opaque)))
-                               => Formula nom prop rel var (At Nom Opaque) -> Bool
-metaprop_readShow_AtNomOpaque = metaprop_readShow_NNF
+metaprop_read_AtNomOpaque :: (Show      (Formula nom prop rel var (At Nom Opaque)),
+                              Read      (Formula nom prop rel var (At Nom Opaque)),
+                              Eq        (Formula nom prop rel var (At Nom Opaque)),
+                              Arbitrary (Formula nom prop rel var (At Nom Opaque)))
+                           => Formula nom prop rel var (At Nom Opaque) -> Bool
+metaprop_read_AtNomOpaque = metaprop_read_NNF
 
 type TestFormula f = Formula NomSymbol PropSymbol RelSymbol StateVar f
 
-prop_readShow_Opaque :: TestFormula Opaque -> Bool
-prop_readShow_Opaque = metaprop_readShow_Opaque
+prop_read_Opaque :: TestFormula Opaque -> Bool
+prop_read_Opaque = metaprop_read_Opaque
 
-prop_readShow_AtNomOpaque :: TestFormula (At Nom Opaque) -> Bool
-prop_readShow_AtNomOpaque = metaprop_readShow_AtNomOpaque
+prop_read_AtNomOpaque :: TestFormula (At Nom Opaque) -> Bool
+prop_read_AtNomOpaque = metaprop_read_AtNomOpaque

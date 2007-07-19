@@ -2,10 +2,10 @@
 module Logics.HyLo.Signature.Simple(SimpleSignature,
                                     RelSymbol(..), PropSymbol(..), NomSymbol(..), StateVar(..),
                                     --
-                                    prop_readShow_PropSymbol,
-                                    prop_readShow_NomSymbol,
-                                    prop_readShow_StateVar,
-                                    prop_readShow_RelSymbol)
+                                    prop_read_PropSymbol,
+                                    prop_read_NomSymbol,
+                                    prop_read_StateVar,
+                                    prop_read_RelSymbol)
 
 where
 
@@ -14,6 +14,9 @@ import Control.Monad(liftM)
 
 import Logics.HyLo.Signature(Signature)
 
+import Text.Read ( Read(..) )
+import Text.ParserCombinators.ReadPrec( get, (<++) )
+
 
 newtype PropSymbol = PropSymbol Int deriving(Eq, Ord, Arbitrary)
 
@@ -21,7 +24,7 @@ instance Show PropSymbol where
     showsPrec _ (PropSymbol i) = ('P':) . shows i
 
 instance Read PropSymbol where
-    readsPrec _ = readParen False $ \s -> [(PropSymbol p,t) | ('P':s') <- [s], (p,t) <- reads s']
+    readPrec = do 'P' <- get; PropSymbol `liftM` readPrec
 
 
 newtype NomSymbol  = NomSymbol  Int deriving(Eq, Ord, Arbitrary)
@@ -30,7 +33,7 @@ instance Show NomSymbol where
     showsPrec _ (NomSymbol i) = ('N':) . shows i
 
 instance Read NomSymbol where
-    readsPrec _ = readParen False $ \s -> [(NomSymbol i,t) | ('N':s') <- [s], (i,t) <- reads s']
+    readPrec = do 'N' <- get; NomSymbol `liftM` readPrec
 
 
 newtype StateVar   = StateVar   Int deriving(Eq, Ord, Arbitrary)
@@ -39,7 +42,7 @@ instance Show StateVar where
     showsPrec _ (StateVar i) = ('X':) . shows i
 
 instance Read StateVar where
-    readsPrec _ = readParen False $ \s -> [(StateVar x,t) | ('X':s') <- [s], (x,t) <- reads s']
+    readPrec = do 'X' <- get; StateVar `liftM` readPrec
 
 
 data RelSymbol =    RelSymbol Int
@@ -47,14 +50,12 @@ data RelSymbol =    RelSymbol Int
                deriving(Eq, Ord)
 
 instance Show RelSymbol where
-    showsPrec _ (   RelSymbol i) = ('R':)     . shows i
+    showsPrec _ (   RelSymbol i) =          ('R':) . shows i
     showsPrec _ (InvRelSymbol i) = ('-':) . ('R':) . shows i
 
 instance Read RelSymbol where
-    readsPrec _ = readParen False $
-                    \s -> [(   RelSymbol r, t) | (    'R':s') <- [s], (r,t) <- reads s'] ++
-                          [(InvRelSymbol r, t) | ('-':'R':s') <- [s], (r,t) <- reads s']
-
+    readPrec = (do             'R' <- get;    RelSymbol `liftM` readPrec)
+           <++ (do '-' <- get; 'R' <- get; InvRelSymbol `liftM` readPrec)
 
 
 type SimpleSignature = Signature NomSymbol PropSymbol RelSymbol
@@ -66,14 +67,14 @@ instance Arbitrary RelSymbol where
     coarbitrary (InvRelSymbol r) = variant 1 . coarbitrary r
 
 
-prop_readShow_PropSymbol :: PropSymbol -> Bool
-prop_readShow_PropSymbol p = p == (read . show $ p)
+prop_read_PropSymbol :: PropSymbol -> Bool
+prop_read_PropSymbol p = p == (read . show $ p)
 
-prop_readShow_NomSymbol  :: NomSymbol -> Bool
-prop_readShow_NomSymbol  i = i == (read . show $ i)
+prop_read_NomSymbol  :: NomSymbol -> Bool
+prop_read_NomSymbol  i = i == (read . show $ i)
 
-prop_readShow_StateVar  :: StateVar -> Bool
-prop_readShow_StateVar   x = x == (read . show $ x)
+prop_read_StateVar  :: StateVar -> Bool
+prop_read_StateVar   x = x == (read . show $ x)
 
-prop_readShow_RelSymbol  :: RelSymbol -> Bool
-prop_readShow_RelSymbol  r = r == (read . show $ r)
+prop_read_RelSymbol  :: RelSymbol -> Bool
+prop_read_RelSymbol  r = r == (read . show $ r)
