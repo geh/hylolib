@@ -133,6 +133,24 @@ data AtFormulaCases f r = Cases{
 defaultIs :: (forall a . f (At Nom a) -> r) -> AtFormulaCases f r
 defaultIs f = Cases f f f  f f f  f f  f f f  f
 
+instance Functor (AtFormulaCases f) where
+    fmap f cases = Cases{atTop     = f . atTop     cases,
+                         atProp    = f . atProp    cases,
+                         atNom     = f . atNom     cases,
+                         --
+                         atNegTop  = f . atNegTop  cases,
+                         atNegProp = f . atNegProp cases,
+                         atNegNom  = f . atNegNom  cases,
+                         --
+                         atConj    = f . atConj    cases,
+                         atDisj    = f . atDisj    cases,
+                         --
+                         atDiamNom = f . atDiamNom cases,
+                         atDiamF   = f . atDiamF   cases,
+                         atBoxF    = f . atBoxF    cases,
+                         --
+                         atDownF   = f . atDownF   cases
+                        }
 
 instance CaseAnalysis (Formula nom prop rel var (At Nom f)) (AtFormulaCases (Formula nom prop rel var) r -> r) where
     doCase f@(At _ Top)                 = flip atTop     f
