@@ -1,3 +1,4 @@
+{-# OPTIONS_GHC -fglasgow-exts #-}
 module Data.EnumMap ( EnumMap,
                       empty,
                       insert, insertWith, insertLookupWithKey,
@@ -12,7 +13,18 @@ import Prelude hiding ( lookup, null )
 import Data.IntMap ( IntMap )
 import qualified Data.IntMap as IntMap
 
+import Control.Monad ( Functor )
+import Data.Foldable ( Foldable )
+import Data.Monoid   ( Monoid )
+import Data.Typeable
+
+
 newtype EnumMap a b = EM{unEM :: IntMap b}
+                      deriving ( Eq,
+                                 Ord,
+                                 Foldable,
+                                 Functor,
+                                 Monoid )
 
 empty :: Enum a => EnumMap a b
 empty = EM IntMap.empty
@@ -51,3 +63,27 @@ null = IntMap.null . unEM
 
 size :: EnumMap a b -> Int
 size = IntMap.size . unEM
+
+-- ---------------------
+-- Read + Show instances
+-- ---------------------
+
+instance (Show a, Show b) => Show (EnumMap a b) where
+    showsPrec p = showsPrec p . unEM
+
+instance (Read a, Read b) => Read (EnumMap a b) where
+    readsPrec p = map (\(a,s) -> (EM a,s)) . readsPrec p
+
+-- ---------------------
+-- Typeable instances
+-- ---------------------
+
+instance Typeable2 EnumMap where
+    typeOf2 _ = mkTyConApp enumMapTc []
+        where enumMapTc = mkTyCon "Data.EnumMap"
+
+instance Typeable a => Typeable1 (EnumMap a) where
+    typeOf1 = typeOf1Default
+
+instance (Typeable a, Typeable b) => Typeable (EnumMap a b) where
+    typeOf = typeOfDefault

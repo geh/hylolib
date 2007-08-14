@@ -13,8 +13,15 @@ import Prelude hiding ( null )
 import Data.IntSet ( IntSet )
 import qualified Data.IntSet as IntSet
 
+import Data.Monoid   ( Monoid )
+import Data.Typeable
+
 
 newtype EnumSet a = ES{unES :: IntSet}
+                    deriving ( Eq,
+                               Ord,
+                               Monoid )
+
 
 empty :: Enum a => EnumSet a
 empty = ES IntSet.empty
@@ -55,3 +62,24 @@ liftS f = \(ES s) (ES r) -> ES (f s r)
 liftC :: Enum a => (Int -> IntSet -> IntSet) -> a -> EnumSet a -> EnumSet a
 liftC f = \a (ES s) -> ES (f (fromEnum a) s)
 
+
+-- ---------------------
+-- Read + Show instances
+-- ---------------------
+
+instance Show a => Show (EnumSet a) where
+    showsPrec p = showsPrec p . unES
+
+instance Read a => Read (EnumSet a) where
+    readsPrec p = map (\(a,s) -> (ES a,s)) . readsPrec p
+
+-- ---------------------
+-- Typeable instances
+-- ---------------------
+
+instance Typeable1 EnumSet where
+    typeOf1 _ = mkTyConApp enumMapTc []
+        where enumMapTc = mkTyCon "Data.EnumSet"
+
+instance Typeable a => Typeable (EnumSet a) where
+    typeOf = typeOfDefault
