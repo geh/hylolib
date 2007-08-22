@@ -2,8 +2,10 @@
 module Logics.HyLo.Formula.NNF(
     module Logics.HyLo.Formula.NNF.TypeLevel,
     NNF(..), Atom(..), Negation(..),
-    HasSubformula(..), HasSubformulas(..), HasLabel(..), ModalOp(..),
+    HasSubformula(..), HasSubformulas(..),
+    HasLabel(..), ModalOp(..), boundVar,
     Flatten(..), OnSubf(..),
+    InstanceFreeVar(..), replaceNom,
     AtFormulaCases(..), defaultIs,
     PosLit, -- asPosLit,
     CaseAnalysis(..), doCasePL,
@@ -265,6 +267,8 @@ instance HasLabel (Formula nom prop rel var (At Nom f)) (Formula nom prop rel va
 instance HasLabel (PosLit nom prop rel var) (Formula nom prop rel var Nom) where
     label f = doCasePL f label label label
 
+boundVar :: Formula nom prop rel var (Down f) -> var
+boundVar (Down x _) = x
 
 class Replace a b f_a f_b
    => OnSubf f a b f_a f_b where
@@ -344,13 +348,13 @@ instance Flatten (Formula nom prop rel var (At Nom (Diam Nom))) (nom, rel, nom) 
 
 
 class ModalOp a mod | a -> mod where
-    relSymbol :: a -> mod
+    relSym :: a -> mod
 
 instance ModalOp (Formula nom prop rel var (Diam f)) rel where
-    relSymbol (Diam r _) = r
+    relSym (Diam r _) = r
 
 instance ModalOp (Formula nom prop rel var (Box f)) rel  where
-    relSymbol (Box r _) = r
+    relSym (Box r _) = r
 
 
 class Atom a b | a -> b where
@@ -432,8 +436,104 @@ instance Negation (Formula nom prop rel var) Opaque Opaque where
     neg (Opaque  (Down x f))  = Opaque $ Down x (neg . opaque $ f)
     neg (Opaque f@Opaque{})   = neg f
 
+
+replaceNom :: Eq nom
+           => nom
+           -> nom
+           -> Formula nom prop rel var f
+           -> Formula nom prop rel var f
+replaceNom i i' f@(Nom j)    = if i == j then Nom i' else f
+replaceNom i i' f@(NegNom j) = if i == j then NegNom i' else f
+replaceNom i i' (At  j f)    = if i == j
+                                 then At i' (replaceNom i i' f)
+                                 else At j  (replaceNom i i' f)
+replaceNom i i' (Atv x f)    = Atv x (replaceNom i i' f)
+replaceNom i i' (Disj fs)    = Disj [replaceNom i i' f | f <- fs]
+replaceNom i i' (Conj fs)    = Conj [replaceNom i i' f | f <- fs]
+replaceNom i i' (Diam r f)   = Diam r (replaceNom i i' f)
+replaceNom i i' (Box  r f)   = Box r (replaceNom i i' f)
+replaceNom i i' (Down x f)   = Down x (replaceNom i i' f)
+replaceNom i i' (Opaque f)   = Opaque (replaceNom i i' f)
+replaceNom _ _   f           = f
+
+
+class InstanceFreeVar f var nom a b | a -> b, f -> var, f -> nom where
+    instanceFreeVar :: var -> nom -> f a -> f b
+
+instance InstanceFreeVar (Formula nom prop rel var) var nom Top Top where
+    instanceFreeVar _ _ f = f
+
+instance InstanceFreeVar (Formula nom prop rel var) var nom Nom Nom where
+    instanceFreeVar _ _ f = f
+
+instance InstanceFreeVar (Formula nom prop rel var) var nom Prop Prop where
+    instanceFreeVar _ _ f = f
+
+instance Eq var => InstanceFreeVar (Formula nom prop rel var) var nom SVar Opaque where
+    instanceFreeVar x i f@(SVar y) = if x == y then Opaque (Nom i) else Opaque f
+
+instance (Eq var,
+          InstanceFreeVar (Formula nom prop rel var) var nom neg_neg_a b,
+          Negation (Formula nom prop rel var) (Neg a) neg_neg_a,
+          Negation (Formula nom prop rel var)  b      neg_b)
+      => InstanceFreeVar (Formula nom prop rel var) var nom (Neg a) neg_b where
+    instanceFreeVar x i f = neg (instanceFreeVar x i (neg f))
+
+instance (Eq var,
+          InstanceFreeVar (Formula nom prop rel var) var nom f g)
+       => InstanceFreeVar (Formula nom prop rel var) var nom (At SVar f) Opaque where
+    instanceFreeVar x i (Atv y f) = if x == y
+                                      then  Opaque $ At  i (instanceFreeVar x i f)
+                                      else  Opaque $ Atv y (instanceFreeVar x i f)
+
+instance InstanceFreeVar (Formula nom prop rel var) var nom f g
+      => InstanceFreeVar (Formula nom prop rel var) var nom (At Nom f) (At Nom g) where
+    instanceFreeVar x i (At j f) = At j (instanceFreeVar x i f)
+
+instance (Eq var,
+          InstanceFreeVar (Formula nom prop rel var) var nom f g)
+       => InstanceFreeVar (Formula nom prop rel var) var nom (Down f) Opaque where
+    instanceFreeVar x i (Down y f) = if x == y
+                                       then Opaque $ Down y f
+                                       else Opaque $ Down y (instanceFreeVar x i f)
+
+instance InstanceFreeVar (Formula nom prop rel var) var nom f g
+      => InstanceFreeVar (Formula nom prop rel var) var nom (Diam f) (Diam g) where
+    instanceFreeVar x i (Diam r f) = Diam r (instanceFreeVar x i f)
+
+
+instance InstanceFreeVar (Formula nom prop rel var) var nom f g
+      => InstanceFreeVar (Formula nom prop rel var) var nom (Box f) (Box g) where
+    instanceFreeVar x i (Box r f) = Box r (instanceFreeVar x i f)
+
+instance Eq var => InstanceFreeVar (Formula nom prop rel var) var nom Disj Disj where
+    instanceFreeVar x i (Disj fs) = Disj $ map (instanceFreeVar x i . Opaque) fs
+
+instance Eq var => InstanceFreeVar (Formula nom prop rel var) var nom Conj Conj where
+    instanceFreeVar x i (Conj fs) = Conj $ map (instanceFreeVar x i . Opaque) fs
+
+
+instance Eq var => InstanceFreeVar (Formula nom prop rel var) var nom Opaque Opaque where
+    instanceFreeVar x i (Opaque f@Top)       = Opaque (instanceFreeVar x i f)
+    instanceFreeVar x i (Opaque f@Nom{})     = Opaque (instanceFreeVar x i f)
+    instanceFreeVar x i (Opaque f@Prop{})    = Opaque (instanceFreeVar x i f)
+    instanceFreeVar x i (Opaque f@SVar{})    = Opaque (instanceFreeVar x i f)
+    instanceFreeVar x i (Opaque f@NegTop{})  = Opaque (instanceFreeVar x i f)
+    instanceFreeVar x i (Opaque f@NegNom{})  = Opaque (instanceFreeVar x i f)
+    instanceFreeVar x i (Opaque f@NegProp{}) = Opaque (instanceFreeVar x i f)
+    instanceFreeVar x i (Opaque f@NegSVar{}) = Opaque (instanceFreeVar x i f)
+    instanceFreeVar x i (Opaque f@Disj{})    = Opaque (instanceFreeVar x i f)
+    instanceFreeVar x i (Opaque f@Conj{})    = Opaque (instanceFreeVar x i f)
+    instanceFreeVar x i (Opaque (Diam r f))  = Opaque (instanceFreeVar x i (Diam r $ Opaque f))
+    instanceFreeVar x i (Opaque (Box  r f))  = Opaque (instanceFreeVar x i (Box  r $ Opaque f))
+    instanceFreeVar x i (Opaque (At  j f))   = Opaque (instanceFreeVar x i (At   j $ Opaque f))
+    instanceFreeVar x i (Opaque (Atv y f))   = Opaque (instanceFreeVar x i (Atv  y $ Opaque f))
+    instanceFreeVar x i (Opaque (Down y f))  = Opaque (instanceFreeVar x i (Down y $ Opaque f))
+    instanceFreeVar x i (Opaque f@Opaque{})  = Opaque (instanceFreeVar x i f)
+
+
 ---------------------------------------
--- QuickCheck stuff                   -
+-- QuickCheck stuff                  --
 ---------------------------------------
 
 instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
