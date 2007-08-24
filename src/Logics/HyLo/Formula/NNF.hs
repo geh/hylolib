@@ -170,7 +170,8 @@ instance CaseAnalysis (Formula nom prop rel var (At Nom f)) (AtFormulaCases (For
     doCase f@(At _ (Down _ _))          = flip atDownF   f
     doCase   (At _ f@(At _ _))          = doCase f
     doCase   (At i (Opaque f))          = doCase (At i f)
-    doCase f                            = error $ "doCase: Not a valid case: " ++ showDebug f
+    doCase f                            = error $ "doCase: Invalid case: " ++
+                                                   showDebug f
 
 
 
@@ -178,16 +179,22 @@ opaque :: Formula nom prop rel var f -> Formula nom prop rel var Opaque
 opaque o_f@(Opaque _) = o_f
 opaque f              = Opaque f
 
-maybeAddPrefix :: nom -> Formula nom prop rel var Opaque ->  Formula nom prop rel var (At Nom Opaque)
+maybeAddPrefix :: nom
+               -> Formula nom prop rel var Opaque
+               ->  Formula nom prop rel var (At Nom Opaque)
 maybeAddPrefix _ (Opaque (At n f)) = At n (opaque f)
 maybeAddPrefix i  opaque_f         = At i  opaque_f
 
-nnfAtFormula :: (F.Formula nom prop rel var) -> nom -> Formula nom prop rel var (At Nom Opaque)
-nnfAtFormula f = flip maybeAddPrefix (get . unsafeFromF . F.nnf $ f)
-    where get = maybe (error $ "nnfAtFormula: Unexpected formula: " ++ showDebugF f) id
+nnfAtFormula :: nom
+             -> (F.Formula nom prop rel var)
+             -> Formula nom prop rel var (At Nom Opaque)
+nnfAtFormula n = maybeAddPrefix n . get . unsafeFromF . F.nnf
+    where get = maybe (error $ "nnfAtFormula: Unexpected formula") id
 
 
-unsafeFromF :: Monad m => F.Formula nom prop rel var -> m (Formula nom prop rel var Opaque)
+unsafeFromF :: Monad m
+            => F.Formula nom prop rel var
+            -> m (Formula nom prop rel var Opaque)
 unsafeFromF          F.Top       = return $ Opaque Top
 unsafeFromF   (F.Neg F.Top)      = return $ Opaque NegTop
 unsafeFromF          F.Bot       = return $ Opaque NegTop
@@ -198,8 +205,10 @@ unsafeFromF          (F.Nom n)   = return $ Opaque (Nom n)
 unsafeFromF   (F.Neg (F.Nom n))  = return $ Opaque (NegNom n)
 unsafeFromF          (F.SVar v)  = return $ Opaque (SVar v)
 unsafeFromF   (F.Neg (F.SVar v)) = return $ Opaque (NegSVar v)
-unsafeFromF f@(_ F.:&: _)        = (Opaque . Conj)  `liftM` (mapM unsafeFromF $ listifyC f)
-unsafeFromF f@(_ F.:|: _)        = (Opaque . Disj)  `liftM` (mapM unsafeFromF $ listifyD f)
+unsafeFromF f@(_ F.:&: _)        = (Opaque . Conj) `liftM`
+                                   (mapM unsafeFromF $ listifyC f)
+unsafeFromF f@(_ F.:|: _)        = (Opaque . Disj) `liftM`
+                                   (mapM unsafeFromF $ listifyD f)
 unsafeFromF   (F.Diam r f)       = let diam = \(Opaque f') -> Opaque (Diam r f')
                                    in  diam `liftM` (unsafeFromF f)
 unsafeFromF   (F.Box  r f)       = let box  = \(Opaque f') -> Opaque (Box r f')
@@ -210,7 +219,8 @@ unsafeFromF   (F.Atv v f)        = let atv = \(Opaque f') -> Opaque (Atv  v f')
                                    in  atv `liftM` (unsafeFromF f)
 unsafeFromF   (F.Down v f)       = let down = \(Opaque f') -> Opaque (Down v f')
                                    in  down `liftM` (unsafeFromF f)
-unsafeFromF f                    = fail $ "unsafeFromF: Unexpected formula: " ++ showDebugF f
+unsafeFromF f                    = fail $ "unsafeFromF: Unexpected formula: " ++
+                                          showDebugF f
 
 listifyD :: F.Formula nom prop rel var -> [F.Formula nom prop rel var]
 listifyD (f1 F.:|: f2) = listifyD f1 ++ listifyD f2
@@ -540,7 +550,8 @@ instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var, Eq var)
       => Arbitrary (Formula nom prop rel var Opaque) where
     arbitrary   = do f <- arbitrary
                      let sentence = foldr F.Down f (F.freeVars f)
-                     return (subf $ nnfAtFormula (removeUniversals sentence) undefined)
+                     return (subf $ nnfAtFormula undefined
+                                                 (removeUniversals sentence))
     --
     coarbitrary = coarbitrary . unNNF
 

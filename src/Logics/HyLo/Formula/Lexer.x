@@ -1,7 +1,16 @@
 {
 {-# OPTIONS_GHC -w #-}
-module Logics.HyLo.Formula.Lexer (hyloLexer, HyLoToken(..), FilePos, line, col) where
+module Logics.HyLo.Formula.Lexer (lexify, Token(..),
+                                  FilePos, line, col)
 
+where
+
+import Data.Char ( isSpace )
+
+import Logics.HyLo.Signature.Simple ( PropSymbol(..),
+                                      NomSymbol(..),
+                                      RelSymbol(..), inv,
+                                      StateVar(..) )
 }
 
 %wrapper "posn"
@@ -10,81 +19,90 @@ $digit = [0-9]                  -- digits
 $alpha = [a-zA-Z]               -- alphabetic characters
 $alphaNum = [$alpha$digit]
 
-@relName = [Rr]$digit+
+@rel = [Rr]$digit+
 
 hyloTokens :-
-  $white+                               ;       -- strip whitspaces
-  \%.*                                  ;       -- strip comments
-  \{ (~\} | \n)* \}                     ;       -- strip multiple line comments
+  $white+                   ;       -- strip whitspaces
+  \%.*                      ;       -- strip comments
+  \{ (~\} | \n)* \}         ;       -- strip multiple line comments
 
-  begin                          { discardValue TokenBegin }
-  end                            { discardValue TokenEnd }
+  begin                     { discardValue TokenBegin }
+  end                       { discardValue TokenEnd   }
 
-  true                           { discardValue TokenTrue }
-  false                          { discardValue TokenFalse }
-  [Pp]$digit+                    { storeValue (TokenProp . tail) }
-  [Nn]$digit+                    { storeValue (TokenNom . tail) }
-  [Xx]$digit+                    { storeValue (TokenVar . tail) }
+  true                      { discardValue TokenTrue  }
+  false                     { discardValue TokenFalse }
+  [Pp]$digit+               { storeValue (TokenProp . prop  . tail) }
+  [Nn]$digit+               { storeValue (TokenNom  . nom   . tail) }
+  [Xx]$digit+               { storeValue (TokenVar  . var   . tail) }
 
-  \<$white*@relName?$white*\>    { storeValue (TokenDia . relName . unenclose) }
-  dia                            { discardValue (TokenDia anonRelName) }
+  \<$white*@rel?$white*\>   { storeValue (TokenDia . rel . dropEnds) }
+  dia                       { discardValue (TokenDia defaultRel)     }
 
-  \<$white*@relName?i$white*\>   { storeValue (TokenDiaInv . relName . init . unenclose) }
+  \<$white*@rel?i$white*\>  { storeValue (TokenDia . relI . init . dropEnds) }
 
-  \[$white*@relName?$white*\]    { storeValue (TokenBox . relName . unenclose) }
-  box                            { discardValue (TokenBox anonRelName) }
+  \[$white*@rel?$white*\]   { storeValue (TokenBox . rel . dropEnds) }
+  box                       { discardValue (TokenBox defaultRel)     }
 
-  \[$white*@relName?i$white*\]   { storeValue (TokenBoxInv . relName . init . unenclose) }
+  \[$white*@rel?i$white*\]  { storeValue (TokenBox . relI . init . dropEnds) }
 
-  \:                             { discardValue TokenAt }
-  \@                             { discardValue TokenAt2 }
+  \:                        { discardValue TokenAt  }
+  \@                        { discardValue TokenAt2 }
 
-  A                              { discardValue TokenUBox }
-  E                              { discardValue TokenUDia }
+  A                         { discardValue TokenUBox }
+  E                         { discardValue TokenUDia }
 
-  down                           { discardValue TokenDown }
+  down                      { discardValue TokenDown }
 
-  [v\|]                          { discardValue TokenOr }
-  [&\^]                          { discardValue TokenAnd }
-  [\!\-\~]                       { discardValue TokenNeg }
-  "<->"                          { discardValue TokenDimp }
-  "->"                           { discardValue TokenImp }
+  [v\|]                     { discardValue TokenOr   }
+  [&\^]                     { discardValue TokenAnd  }
+  [\!\-\~]                  { discardValue TokenNeg  }
+  "<->"                     { discardValue TokenDimp }
+  "->"                      { discardValue TokenImp  }
 
-  "("                            { discardValue TokenOB }
-  ")"                            { discardValue TokenCB }
+  "("                       { discardValue TokenOB }
+  ")"                       { discardValue TokenCB }
 
-  \;                             { discardValue TokenSC }
+  \;                        { discardValue TokenSC }
 
 {
-data HyLoToken = TokenBegin       | TokenEnd           |
-                 TokenAt          | TokenAt2           | TokenDown       |
-                 TokenImp         | TokenDimp          |
-                 TokenNeg         | TokenAnd           | TokenOr         |
-                 TokenProp String | TokenNom String    | TokenVar String |
-                 TokenTrue        | TokenFalse         |
-                 TokenBox String  | TokenBoxInv String |
-                 TokenDia String  | TokenDiaInv String |
-                 TokenSC          | TokenOB            | TokenCB         |
-                 TokenUBox        | TokenUDia
+data Token = TokenBegin           | TokenEnd
+           | TokenTrue            | TokenFalse
+           | TokenProp PropSymbol | TokenNom NomSymbol  | TokenVar StateVar
+           | TokenNeg             | TokenAnd            | TokenOr
+           | TokenAt              | TokenAt2            | TokenDown
+           | TokenBox  RelSymbol  | TokenDia  RelSymbol
+           | TokenImp             | TokenDimp
+           | TokenUBox            | TokenUDia
+           | TokenOB              | TokenCB
+           | TokenSC
   deriving (Eq, Show, Read)
 
 data FilePos = FP{line :: Int, col :: Int} deriving (Eq, Show)
 
 makeFilePos (AlexPn _ l c) = FP{line = l, col = c}
 
-hyloLexer :: String -> [(HyLoToken, FilePos)]
-hyloLexer str = go (alexStartPos,'\n',str)
+lexify :: String -> [(Token, FilePos)]
+lexify str = go (alexStartPos,'\n',str)
     where go inp@(pos,_,str) = case alexScan inp 0 of
                                     AlexEOF                       -> []
                                     AlexError (AlexPn _ l c, _,_) -> error $ concat ["Unknown token at line: ", show l, " col: ", show c]
                                     AlexSkip  inp' len            -> go inp'
                                     AlexToken inp' len act        -> act pos (take len str) : go inp'
 
-storeValue     token alexPos v = (token v, makeFilePos alexPos)   -- for building tokens which need the parsed string
-discardValue   token alexPos _ = (token, makeFilePos alexPos)     -- for building tokens which discard the parsed string
+-- for building tokens which hold a value
+storeValue     mkToken alexPos v = (mkToken v, makeFilePos alexPos)
 
-unenclose = init . tail
-anonRelName = "1"
-relName r = if null r then anonRelName else (tail $ removeSpaces r)
-removeSpaces = filter (/= ' ')
+-- for building tokens which discard the parsed string
+discardValue   token alexPos _ = (token, makeFilePos alexPos)
+
+dropEnds = init . tail
+
+prop   = PropSymbol . read
+nom    = NomSymbol  . read
+var    = StateVar   . read
+rel  r
+  | null r    = defaultRel
+  | otherwise =  RelSymbol (read . tail . dropWhile isSpace $ r)
+relI   = inv . rel
+defaultRel = RelSymbol 1
 }

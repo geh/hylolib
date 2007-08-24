@@ -1,11 +1,15 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
-module Logics.HyLo.Signature.Simple(SimpleSignature,
-                                    RelSymbol(..), PropSymbol(..), NomSymbol(..), StateVar(..),
-                                    --
-                                    prop_read_PropSymbol,
-                                    prop_read_NomSymbol,
-                                    prop_read_StateVar,
-                                    prop_read_RelSymbol)
+module Logics.HyLo.Signature.Simple(
+    SimpleSignature,
+    PropSymbol(..),
+    NomSymbol(..),
+    RelSymbol(..), inv,
+    StateVar(..),
+    --
+    prop_read_PropSymbol,
+    prop_read_NomSymbol,
+    prop_read_StateVar,
+    prop_read_RelSymbol)
 
 where
 
@@ -57,6 +61,9 @@ instance Read RelSymbol where
     readPrec = (do             'R' <- get;    RelSymbol `liftM` readPrec)
            <++ (do '-' <- get; 'R' <- get; InvRelSymbol `liftM` readPrec)
 
+inv :: RelSymbol -> RelSymbol
+inv (   RelSymbol r) = InvRelSymbol r
+inv (InvRelSymbol r) = RelSymbol r
 
 type SimpleSignature = Signature NomSymbol PropSymbol RelSymbol
 

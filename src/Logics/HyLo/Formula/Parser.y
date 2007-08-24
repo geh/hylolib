@@ -19,18 +19,22 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307,
 USA.
 -}
 
-module Logics.HyLo.Formula.Parser
+module Logics.HyLo.Formula.Parser ( parse )
 
 where
 
-import Logics.HyLo.Formula.Lexer(HyLoToken(..), FilePos, line, col)
+import Logics.HyLo.Formula.Lexer ( Token(..), FilePos, line, col )
 
-import Logics.HyLo.Signature.Simple(PropSymbol(..), NomSymbol(..), StateVar(..), RelSymbol(..))
-import Logics.HyLo.Formula(Formula(..))
+import Logics.HyLo.Signature.Simple ( PropSymbol(..),
+				      NomSymbol(..),
+				      StateVar(..),
+				      RelSymbol(..) )
+
+import Logics.HyLo.Formula ( Formula(..) )
 }
 
-%name hyloAstBuilder
-%tokentype { (HyLoToken, FilePos) }
+%name parse
+%tokentype { (Token, FilePos) }
 
 %token
              begin           { (TokenBegin    , _) }
@@ -49,10 +53,8 @@ import Logics.HyLo.Formula(Formula(..))
              dimp            { (TokenDimp     , _) }
              imp             { (TokenImp      , _) }
              box             { (TokenBox $$   , _) }
-             boxinv          { (TokenBoxInv $$, _) }
              ubox            { (TokenUBox     , _) }
              dia             { (TokenDia $$   , _) }
-             diainv          { (TokenDiaInv $$, _) }
              udia            { (TokenUDia     , _) }
              '('             { (TokenOB       , _) }
              ')'             { (TokenCB       , _) }
@@ -61,7 +63,7 @@ import Logics.HyLo.Formula(Formula(..))
 %right dimp
 %left or
 %left and
-%left box ubox boxinv dia udia diainv neg
+%left box ubox dia udia neg
 
 %%
 
@@ -77,31 +79,29 @@ Formulas :
 
 Formula :: { Formula NomSymbol PropSymbol RelSymbol StateVar }
 Formula :
-  true                             { Top                       }
-| false                            { Bot                       }
-| var                              { SVar (StateVar   $1)      }
-| nom                              { Nom  (NomSymbol  $1)      }
-| prop                             { Prop (PropSymbol $1)      }
-| dia    Formula                   { Diam (   RelSymbol $1) $2 }
-| diainv Formula                   { Diam (InvRelSymbol $1) $2 }
-| udia   Formula                   { E $2                      }
-| box    Formula                   { Box (RelSymbol $1) $2     }
-| boxinv Formula                   { Box (InvRelSymbol $1) $2  }
-| ubox Formula                     { A $2                      }
-| Formula dimp Formula             { $1 :<-->: $3              }
-| Formula imp Formula              { $1 :-->: $3               }
-| neg Formula                      { Neg $2                    }
-| Formula and Formula              { $1 :&: $3                 }
-| Formula or Formula               { $1 :|: $3                 }
-| nom at Formula                   { At   (NomSymbol $1) $3    }
-| at2 nom Formula                  { At   (NomSymbol $2) $3    }
-| var at Formula                   { Atv  (StateVar  $1) $3    }
-| at2 var Formula                  { Atv  (StateVar  $2) $3    }
-| down '(' var  Formula ')'        { Down (StateVar  $3) $4    }
-| '(' Formula ')'                  { $2 }
+  true                             { Top          }
+| false                            { Bot          }
+| var                              { SVar $1      }
+| nom                              { Nom  $1      }
+| prop                             { Prop $1      }
+| dia    Formula                   { Diam $1 $2   }
+| udia   Formula                   { E $2         }
+| box    Formula                   { Box $1 $2    }
+| ubox Formula                     { A $2         }
+| Formula dimp Formula             { $1 :<-->: $3 }
+| Formula imp Formula              { $1 :-->: $3  }
+| neg Formula                      { Neg $2       }
+| Formula and Formula              { $1 :&: $3    }
+| Formula or Formula               { $1 :|: $3    }
+| nom at Formula                   { At   $1 $3   }
+| at2 nom Formula                  { At   $2 $3   }
+| var at Formula                   { Atv  $1 $3   }
+| at2 var Formula                  { Atv  $2 $3   }
+| down '(' var  Formula ')'        { Down $3 $4   }
+| '(' Formula ')'                  { $2           }
 
 {
-happyError :: [(HyLoToken, FilePos)] -> a
+happyError :: [(Token, FilePos)] -> a
 happyError ((_, fp):_) = error ("Parse error near line " ++
                                    (show $ line fp) ++
                                    ", col. " ++
