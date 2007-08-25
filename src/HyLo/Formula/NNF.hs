@@ -1,6 +1,9 @@
-{-# OPTIONS_GHC -fglasgow-exts -fallow-undecidable-instances -fno-warn-incomplete-patterns #-}
-module Logics.HyLo.Formula.NNF(
-    module Logics.HyLo.Formula.NNF.TypeLevel,
+{-# OPTIONS_GHC -fglasgow-exts
+                -fallow-undecidable-instances
+                -fno-warn-incomplete-patterns #-}
+module HyLo.Formula.NNF(
+    module HyLo.Formula.NNF.TypeLevel,
+    --
     NNF(..), Atom(..), Negation(..),
     HasSubformula(..), HasSubformulas(..),
     HasLabel(..), ModalOp(..), boundVar,
@@ -17,17 +20,17 @@ module Logics.HyLo.Formula.NNF(
 
 where
 
-import Test.QuickCheck( Arbitrary(..) )
-import Control.Monad  ( liftM )
+import Test.QuickCheck ( Arbitrary(..) )
+import Control.Monad   ( liftM )
 
-import Text.Read( Read(..) )
+import Text.Read ( Read(..) )
 
-import Logics.HyLo.Signature(HasSignature(..))
-import Logics.HyLo.Signature.Simple(PropSymbol, NomSymbol, RelSymbol, StateVar)
+import HyLo.Signature ( HasSignature(..) )
+import HyLo.Signature.Simple ( PropSymbol, NomSymbol, RelSymbol, StateVar )
 
-import qualified Logics.HyLo.Formula as F(Formula(..), nnf, composeMap, mapSig, freeVars)
+import qualified HyLo.Formula as F
 
-import Logics.HyLo.Formula.NNF.TypeLevel
+import HyLo.Formula.NNF.TypeLevel
 
 
 class NNF a nom prop rel var | a -> nom, a -> prop, a -> rel, a -> var where

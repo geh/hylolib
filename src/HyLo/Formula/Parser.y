@@ -19,18 +19,18 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307,
 USA.
 -}
 
-module Logics.HyLo.Formula.Parser ( parse )
+module HyLo.Formula.Parser ( parse )
 
 where
 
-import Logics.HyLo.Formula.Lexer ( Token(..), FilePos, line, col )
+import HyLo.Formula.Lexer ( Token(..), FilePos, line, col )
 
-import Logics.HyLo.Signature.Simple ( PropSymbol(..),
-				      NomSymbol(..),
-				      StateVar(..),
-				      RelSymbol(..) )
+import HyLo.Signature.Simple ( PropSymbol(..),
+                               NomSymbol(..),
+                               StateVar(..),
+                               RelSymbol(..) )
 
-import Logics.HyLo.Formula ( Formula(..) )
+import HyLo.Formula ( Formula(..) )
 }
 
 %name parse

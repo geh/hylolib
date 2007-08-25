@@ -1,16 +1,16 @@
 {
 {-# OPTIONS_GHC -w #-}
-module Logics.HyLo.Formula.Lexer (lexify, Token(..),
-                                  FilePos, line, col)
+module HyLo.Formula.Lexer (lexify, Token(..),
+                           FilePos, line, col)
 
 where
 
 import Data.Char ( isSpace )
 
-import Logics.HyLo.Signature.Simple ( PropSymbol(..),
-                                      NomSymbol(..),
-                                      RelSymbol(..), inv,
-                                      StateVar(..) )
+import HyLo.Signature.Simple ( PropSymbol(..),
+                               NomSymbol(..),
+                               RelSymbol(..), inv,
+                               StateVar(..) )
 }
 
 %wrapper "posn"

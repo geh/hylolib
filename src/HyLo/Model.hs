@@ -1,7 +1,7 @@
 {-# OPTIONS_GHC -fglasgow-exts -fallow-undecidable-instances #-}
-module Logics.HyLo.Model(Model(..), Valuation, newVal,
-                         HerbrandModel(Herbrand), inducedModel,
-                         ModelsRel(..))
+module HyLo.Model ( Model(..), Valuation, newVal,
+                    HerbrandModel(Herbrand), inducedModel,
+                    ModelsRel(..) )
 
 where
 
@@ -15,12 +15,12 @@ import qualified Data.Map as Map(empty, insert, alter, findWithDefault, keysSet,
 import Data.Set(Set)
 import qualified Data.Set as Set(singleton, insert, member, fromList, toList, fold)
 
-import Logics.HyLo.Signature()
-import qualified Logics.HyLo.Formula as F(Formula)
-import Logics.HyLo.Formula(Formula(..))
+import HyLo.Signature
+import qualified HyLo.Formula as F(Formula)
+import HyLo.Formula(Formula(..))
 
-import Logics.HyLo.Formula.NNF(At, Nom, Prop, Diam, doCasePL)
-import qualified Logics.HyLo.Formula.NNF as NNF(AtFormula, Formula, PosLit, unNNF, label, subformula, symbol, rel)
+import HyLo.Formula.NNF(At, Nom, Prop, Diam, doCasePL)
+import qualified HyLo.Formula.NNF as NNF
 
 data Model worlds nom prop rel = Model{worlds :: Set worlds,
                                        rels   :: Map rel  (Set (a,a)),

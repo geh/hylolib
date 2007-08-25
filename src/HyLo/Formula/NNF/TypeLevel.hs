@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
-module Logics.HyLo.Formula.NNF.TypeLevel
+module HyLo.Formula.NNF.TypeLevel
 
 where
 

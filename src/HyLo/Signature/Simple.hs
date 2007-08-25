@@ -1,22 +1,21 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
-module Logics.HyLo.Signature.Simple(
-    SimpleSignature,
-    PropSymbol(..),
-    NomSymbol(..),
-    RelSymbol(..), inv,
-    StateVar(..),
-    --
-    prop_read_PropSymbol,
-    prop_read_NomSymbol,
-    prop_read_StateVar,
-    prop_read_RelSymbol)
+module HyLo.Signature.Simple( SimpleSignature,
+                              PropSymbol(..),
+                              NomSymbol(..),
+                              RelSymbol(..), inv,
+                              StateVar(..),
+                              --
+                              prop_read_PropSymbol,
+                              prop_read_NomSymbol,
+                              prop_read_StateVar,
+                              prop_read_RelSymbol )
 
 where
 
-import Test.QuickCheck(Arbitrary(..), oneof, variant)
-import Control.Monad(liftM)
+import Test.QuickCheck ( Arbitrary(..), oneof, variant )
+import Control.Monad   ( liftM )
 
-import Logics.HyLo.Signature(Signature)
+import HyLo.Signature ( Signature )
 
 import Text.Read ( Read(..) )
 import Text.ParserCombinators.ReadPrec( get, (<++) )
@@ -68,7 +67,8 @@ inv (InvRelSymbol r) = RelSymbol r
 type SimpleSignature = Signature NomSymbol PropSymbol RelSymbol
 
 instance Arbitrary RelSymbol where
-    arbitrary = oneof [RelSymbol`liftM` arbitrary, InvRelSymbol `liftM` arbitrary]
+    arbitrary = oneof [RelSymbol`liftM` arbitrary,
+                       InvRelSymbol `liftM` arbitrary]
     --
     coarbitrary (RelSymbol    r) = variant 0 . coarbitrary r
     coarbitrary (InvRelSymbol r) = variant 1 . coarbitrary r

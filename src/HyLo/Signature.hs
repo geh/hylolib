@@ -1,16 +1,16 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
-module Logics.HyLo.Signature(Signature, emptySignature, buildSignature,
-                             addNomToSignature,
-                             addPropToSignature,
-                             addRelToSignature, merge,
-                             relSymbols, propSymbols, nomSymbols,
-                             isSubsignatureOf,
-                             HasSignature(..))
+module HyLo.Signature( Signature, emptySignature, buildSignature,
+                       addNomToSignature,
+                       addPropToSignature,
+                       addRelToSignature, merge,
+                       relSymbols, propSymbols, nomSymbols,
+                       isSubsignatureOf,
+                       HasSignature(..) )
 
 where
 
-import Data.Set(Set)
-import qualified Data.Set as Set(empty, insert, union, isSubsetOf)
+import Data.Set ( Set )
+import qualified Data.Set as Set
 
 
 data Signature nom prop rel = Sig{nomSymbols  :: Set nom,
