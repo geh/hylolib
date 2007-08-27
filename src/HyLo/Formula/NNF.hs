@@ -190,7 +190,7 @@ instance Functor (AtFormulaCases f) where
                         }
 
 instance CaseAnalysis (Formula n p r v (At Nom f))
-                      (AtFormulaCases (Formula n p r v) r -> r) where
+                      (AtFormulaCases (Formula n p r v) a -> a) where
     doCase f@(At _ Top)                 = flip atTop     f
     doCase f@(At _ (Prop _))            = flip atProp    f
     doCase f@(At _ (Nom  _))            = flip atNom     f
