@@ -91,6 +91,35 @@ instance (Read n, Read p, Read r, Read v)
               asAtOpaque (Opaque f@(At _ _)) = return $ onSubf opaque f
               asAtOpaque  _                  = fail "Not an at-formula"
 
+
+instance (Read n, Read p, Read r, Read v)
+      => Read (Formula n p r v (At Nom Nom)) where
+    readPrec = asAtNom =<< readPrec
+        where asAtNom :: Monad m
+                      => Formula n p r v Opaque
+                      -> m (Formula n p r v (At Nom Nom))
+              asAtNom (Opaque f@(At _ Nom{})) = return f
+              asAtNom _                       = fail "Not an equality"
+
+instance (Read n, Read p, Read r, Read v)
+      => Read (Formula n p r v (At Nom Prop)) where
+    readPrec = asAtNom =<< readPrec
+        where asAtNom :: Monad m
+                      => Formula n p r v Opaque
+                      -> m (Formula n p r v (At Nom Prop))
+              asAtNom (Opaque f@(At _ Prop{})) = return f
+              asAtNom _                        = fail "Not an at-prop"
+
+instance (Read n, Read p, Read r, Read v)
+      => Read (Formula n p r v (At Nom (Diam Nom))) where
+    readPrec = asAtNom =<< readPrec
+        where asAtNom :: Monad m
+                      => Formula n p r v Opaque
+                      -> m (Formula n p r v (At Nom (Diam Nom)))
+              asAtNom (Opaque f@(At _ (Diam _ Nom{}))) = return f
+              asAtNom _                                = fail "Not a relation"
+
+
 instance NNF (Formula n p r v f) n p r v where
     unNNF  Top        = F.Top
     unNNF  NegTop     = F.Neg F.Top
