@@ -9,53 +9,65 @@ module HyLo.Signature( Signature, emptySignature, buildSignature,
 
 where
 
+import Data.Monoid ( Monoid(..) )
+
 import Data.Set ( Set )
 import qualified Data.Set as Set
 
+import Test.QuickCheck ( Arbitrary(..) )
+import Control.Monad ( liftM3 )
 
-data Signature nom prop rel = Sig{nomSymbols  :: Set nom,
-                                  propSymbols :: Set prop,
-                                  relSymbols  :: Set rel}
+import Data.Set.Arbitrary()
 
-emptySignature :: Signature nom prop rel
+data Signature n p r = Sig{nomSymbols  :: Set n,
+                           propSymbols :: Set p,
+                           relSymbols  :: Set r}
+                       deriving (Eq, Read, Show)
+
+emptySignature :: Signature n p r
 emptySignature = Sig Set.empty Set.empty Set.empty
 
-buildSignature :: Set nom -> Set prop -> Set rel -> Signature nom prop rel
+buildSignature :: Set n -> Set p -> Set r -> Signature n p r
 buildSignature = Sig
 
-addNomToSignature :: Ord nom
-                  => Signature nom prop rel
-                  -> nom
-                  -> Signature nom prop rel
+addNomToSignature :: Ord n => Signature n p r -> n -> Signature n p r
 addNomToSignature (Sig ns ps rs) n = Sig (Set.insert n ns) ps rs
 
-addPropToSignature :: Ord prop
-                   => Signature nom prop rel
-                   -> prop
-                   -> Signature nom prop rel
+addPropToSignature :: Ord p => Signature n p r -> p -> Signature n p r
 addPropToSignature (Sig ns ps rs) p = Sig ns (Set.insert p ps) rs
 
-addRelToSignature :: Ord rel
-                  => Signature nom prop rel
-                  -> rel
-                  -> Signature nom prop rel
+addRelToSignature :: Ord r => Signature n p r -> r -> Signature n p r
 addRelToSignature (Sig ns ps rs) r = Sig ns ps (Set.insert r rs)
 
-merge :: (Ord nom, Ord prop, Ord rel)
-      => Signature nom prop rel
-      -> Signature nom prop rel
-      -> Signature nom prop rel
+merge :: (Ord n, Ord p, Ord r)
+      => Signature n p r
+      -> Signature n p r
+      -> Signature n p r
 merge (Sig nl pl rl) (Sig nr pr rr) = Sig (nl `Set.union` nr)
                                           (pl `Set.union` pr)
                                           (rl `Set.union` rr)
 
-isSubsignatureOf :: (Ord nom, Ord prop, Ord rel)
-                 => Signature nom prop rel
-                 -> Signature nom prop rel
+isSubsignatureOf :: (Ord n, Ord p, Ord r)
+                 => Signature n p r
+                 -> Signature n p r
                  -> Bool
 (Sig nl pl rl) `isSubsignatureOf` (Sig nr pr rr) = and [nl `Set.isSubsetOf` nr,
                                                         pl `Set.isSubsetOf` pr,
                                                         rl `Set.isSubsetOf` rr]
 
-class HasSignature a nom prop rel | a -> nom, a -> prop, a -> rel where
-    getSignature :: a -> Signature nom prop rel
+class HasSignature a n p r | a -> n, a -> p, a -> r where
+    getSignature :: a -> Signature n p r
+
+instance (Ord n, Ord p, Ord r) => Monoid (Signature n p r) where
+    mempty  = emptySignature
+    mappend = merge
+
+-- ----------------------
+-- QuickCheck stuff
+-- ----------------------
+
+instance (Arbitrary n, Ord n, Arbitrary p, Ord p, Arbitrary r, Ord r)
+      => Arbitrary (Signature n p r) where
+    arbitrary = liftM3 buildSignature arbitrary arbitrary arbitrary
+    --
+    coarbitrary (Sig n p r) = coarbitrary n . coarbitrary p . coarbitrary r
