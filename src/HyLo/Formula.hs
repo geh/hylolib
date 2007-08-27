@@ -24,38 +24,36 @@ import HyLo.Signature ( HasSignature(..), emptySignature, merge,
 
 import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol, StateVar )
 
-data Formula nom prop rel var =
-               Top
-             | Bot
-             | Prop prop
-             | Nom  nom
-             | SVar var
-             --
-             | Neg  (Formula nom prop rel var)
-             --
-             | (Formula nom prop rel var)  :&:   (Formula nom prop rel var)
-             | (Formula nom prop rel var)  :|:   (Formula nom prop rel var)
-             | (Formula nom prop rel var) :-->:  (Formula nom prop rel var)
-             | (Formula nom prop rel var) :<-->: (Formula nom prop rel var)
-             --
-             | Diam rel (Formula nom prop rel var)
-             | Box  rel (Formula nom prop rel var)
-             --
-             | At  nom  (Formula nom prop rel var)
-             | Atv var  (Formula nom prop rel var)
-             --
-             | A (Formula nom prop rel var)
-             | E (Formula nom prop rel var)
-             --
-             | Down var (Formula nom prop rel var)
-             deriving(Eq, Ord)
+data Formula n p r v = Top
+                     | Bot
+                     | Prop p
+                     | Nom  n
+                     | SVar v
+                     --
+                     | Neg  (Formula n p r v)
+                     --
+                     | (Formula n p r v)  :&:   (Formula n p r v)
+                     | (Formula n p r v)  :|:   (Formula n p r v)
+                     | (Formula n p r v) :-->:  (Formula n p r v)
+                     | (Formula n p r v) :<-->: (Formula n p r v)
+                     --
+                     | Diam r (Formula n p r v)
+                     | Box  r (Formula n p r v)
+                     --
+                     | At  n  (Formula n p r v)
+                     | Atv v  (Formula n p r v)
+                     --
+                     | A (Formula n p r v)
+                     | E (Formula n p r v)
+                     --
+                     | Down v (Formula n p r v)
+                       deriving(Eq, Ord)
 
 infixl 9 :&:, :|:
 infix  8 :<-->:
 infixr 8 :-->:
 
-instance (Ord nom, Ord prop, Ord rel)
-      => HasSignature (Formula nom prop rel var) nom prop rel where
+instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r v) n p r where
     getSignature  Top           = emptySignature
     getSignature  Bot           = emptySignature
     --
@@ -82,7 +80,7 @@ instance (Ord nom, Ord prop, Ord rel)
     getSignature (Down _ f)     = getSignature f
 
 
-nnf :: Formula nom prop rel var -> Formula nom prop rel var
+nnf :: Formula n p r v -> Formula n p r v
 nnf f@Top                = f
 nnf f@Bot                = f
 nnf f@(Neg Top)          = f
@@ -118,8 +116,7 @@ nnf (Neg (E f))          = A $ nnf (Neg f)
 nnf      (Down v f)      = Down v $ nnf f
 nnf (Neg (Down v f))     = Down v $ nnf (Neg f)
 
-instance (Show nom, Show prop, Show rel, Show var)
-      => Show (Formula nom prop rel var) where
+instance (Show n, Show p, Show r, Show v) => Show (Formula n p r v) where
     showsPrec _ Top          = showString "true"
     showsPrec _ Bot          = showString "false"
     showsPrec _ (Prop prop)  = shows prop
@@ -160,14 +157,12 @@ instance (Show nom, Show prop, Show rel, Show var)
                                  showsPrec 1 f
 
 
-instance (Read nom, Read prop, Read rel, Read var)
-      => Read (Formula nom prop rel var) where
+instance (Read n, Read p, Read r, Read v) => Read (Formula n p r v) where
     readPrec = choice [do t <- left; infixOps t,
                        do t <- paren readPrec; infixOps t]
 
 
-left :: (Read nom, Read prop, Read rel, Read var)
-     => ReadPrec (Formula nom prop rel var)
+left :: (Read n, Read p, Read r, Read v) => ReadPrec (Formula n p r v)
 left = choice [
            do token "true" ; return Top,
            do token "false"; return Bot,
@@ -187,9 +182,9 @@ left = choice [
           nom  = do i <- readPrec; blanks; return i
           var  = do x <- readPrec; blanks; return x
 
-infixOps :: (Read nom, Read prop, Read rel, Read var)
-         => Formula nom prop rel var
-         -> ReadPrec (Formula nom prop rel var)
+infixOps :: (Read n, Read p, Read r, Read v)
+         => Formula n p r v
+         -> ReadPrec (Formula n p r v)
 infixOps f = first [onPrec 4 $
                       do token "^"  ; f' <- readPrec; infixOps (f  :&: f'),
                     onPrec 3 $
@@ -222,8 +217,8 @@ paren a = do token "("; r <- reset a; token ")"; return r
 
 composeFold :: b
                -> (b -> b -> b)
-               -> (Formula nom prop rel var -> b)
-               -> (Formula nom prop rel var)
+               -> (Formula n p r v -> b)
+               -> (Formula n p r v)
                -> b
 composeFold zero combine g = \e -> case e of
     Neg f      -> g f
@@ -240,9 +235,9 @@ composeFold zero combine g = \e -> case e of
     Down _ f   -> g f
     _          -> zero
 
-composeMap :: (Formula nom prop rel var -> Formula nom prop rel var)
-           -> (Formula nom prop rel var -> Formula nom prop rel var)
-           -> (Formula nom prop rel var -> Formula nom prop rel var)
+composeMap :: (Formula n p r v -> Formula n p r v)
+           -> (Formula n p r v -> Formula n p r v)
+           -> (Formula n p r v -> Formula n p r v)
 composeMap baseCase g = \e -> case e of
     Neg f      -> Neg (g f)
     l   :&:  r -> g l   :&:  g r
@@ -258,12 +253,12 @@ composeMap baseCase g = \e -> case e of
     Down x f   -> Down x (g f)
     f          -> baseCase f
 
-mapSig :: (nom  -> nom')
-       -> (prop -> prop')
-       -> (rel -> rel')
-       -> (var -> var')
-       -> Formula nom  prop  rel  var
-       -> Formula nom' prop' rel' var'
+mapSig :: (n -> n')
+       -> (p -> p')
+       -> (r -> r')
+       -> (v -> v')
+       -> Formula n  p  r  v
+       -> Formula n' p' r' v'
 mapSig _  _  _  _   Top       = Top
 mapSig _  _  _  _   Bot       = Bot
 mapSig _  mp _  _  (Prop p)   = Prop $ mp p
@@ -283,7 +278,7 @@ mapSig mn mp mr mv (E f)      = E $ mapSig mn mp mr mv f
 mapSig mn mp mr mv (Down  x f)= Down (mv x) $ mapSig mn mp mr mv f
 
 
-freeVars :: Eq var => Formula nom prop rel var -> [var]
+freeVars :: Eq v => Formula n p r v -> [v]
 freeVars (SVar x)   = [x]
 freeVars (Atv  x f) = [x] `List.union` freeVars f
 freeVars (Down x f) = List.delete x (freeVars f)
@@ -293,8 +288,8 @@ freeVars f          = composeFold [] List.union freeVars f
 -- QuickCheck stuff                   -
 ---------------------------------------
 
-instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var)
-      => Arbitrary (Formula nom prop rel var) where
+instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v)
+      => Arbitrary (Formula n p r v) where
     arbitrary   =  sized form
         where form    0 = oneof simple
               form    n = oneof (simple ++ complex n)
@@ -344,11 +339,11 @@ instance (Arbitrary nom, Arbitrary prop, Arbitrary rel, Arbitrary var)
     coarbitrary (E f)        = variant 15 . coarbitrary f
     coarbitrary (Down x f)   = variant 16 . coarbitrary x . coarbitrary f
 
-metaprop_read_Formula :: (Show nom,  Read nom,  Eq nom,
-                          Show prop, Read prop, Eq prop,
-                          Show rel,  Read rel,  Eq rel,
-                          Show var,  Read var,  Eq var)
-                      => Formula nom prop rel var -> Bool
+metaprop_read_Formula :: (Show n, Read n, Eq n,
+                          Show p, Read p, Eq p,
+                          Show r, Read r, Eq r,
+                          Show v, Read v, Eq v)
+                      => Formula n p r v -> Bool
 metaprop_read_Formula f = (\fun -> (fun f) == (fun . read . show $ f)) show
 
 prop_read :: Formula NomSymbol PropSymbol RelSymbol StateVar -> Bool
