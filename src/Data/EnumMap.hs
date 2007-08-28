@@ -4,7 +4,8 @@ module Data.EnumMap ( EnumMap,
                       insert, insertWith, insertLookupWithKey,
                       delete, update,
                       lookup, (!), member,
-                      null, size )
+                      null, size,
+                      elems )
 
 where
 
@@ -63,6 +64,9 @@ null = IntMap.null . unEM
 
 size :: EnumMap a b -> Int
 size = IntMap.size . unEM
+
+elems :: EnumMap a b -> [b]
+elems = IntMap.elems . unEM
 
 -- ---------------------
 -- Read + Show instances
