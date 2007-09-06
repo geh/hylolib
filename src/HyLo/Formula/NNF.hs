@@ -14,8 +14,8 @@ module HyLo.Formula.NNF(
     Formula(..),
     opaque, nnfAtFormula,
     --
-    metaprop_read_Opaque,      prop_read_Opaque,
-    metaprop_read_AtNomOpaque, prop_read_AtNomOpaque)
+    metap_read_Opaque,      prop_read_Opaque,
+    metap_read_AtNomOpaque, prop_read_AtNomOpaque)
 
 where
 
@@ -639,31 +639,31 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v, Eq v)
     coarbitrary = coarbitrary . unNNF
 
 
-metaprop_read_NNF :: (Show      (Formula n p r v f),
-                      Read      (Formula n p r v f),
-                      Eq        (Formula n p r v f),
-                      Arbitrary (Formula n p r v f))
-                      => Formula n p r v f -> Bool
-metaprop_read_NNF f = f == (read . show $ f)
+metap_read_NNF :: (Show      (Formula n p r v f),
+                   Read      (Formula n p r v f),
+                   Eq        (Formula n p r v f),
+                   Arbitrary (Formula n p r v f))
+                => Formula n p r v f -> Bool
+metap_read_NNF f = f == (read . show $ f)
 
-metaprop_read_Opaque :: (Show      (Formula n p r v Opaque),
-                         Read      (Formula n p r v Opaque),
-                         Eq        (Formula n p r v Opaque),
-                         Arbitrary (Formula n p r v Opaque))
-                      => Formula n p r v Opaque -> Bool
-metaprop_read_Opaque = metaprop_read_NNF
+metap_read_Opaque :: (Show      (Formula n p r v Opaque),
+                      Read      (Formula n p r v Opaque),
+                      Eq        (Formula n p r v Opaque),
+                      Arbitrary (Formula n p r v Opaque))
+                   => Formula n p r v Opaque -> Bool
+metap_read_Opaque = metap_read_NNF
 
-metaprop_read_AtNomOpaque :: (Show      (Formula n p r v (At Nom Opaque)),
-                              Read      (Formula n p r v (At Nom Opaque)),
-                              Eq        (Formula n p r v (At Nom Opaque)),
-                              Arbitrary (Formula n p r v (At Nom Opaque)))
-                           => Formula n p r v (At Nom Opaque) -> Bool
-metaprop_read_AtNomOpaque = metaprop_read_NNF
+metap_read_AtNomOpaque :: (Show      (Formula n p r v (At Nom Opaque)),
+                           Read      (Formula n p r v (At Nom Opaque)),
+                           Eq        (Formula n p r v (At Nom Opaque)),
+                           Arbitrary (Formula n p r v (At Nom Opaque)))
+                        => Formula n p r v (At Nom Opaque) -> Bool
+metap_read_AtNomOpaque = metap_read_NNF
 
 type TestFormula f = Formula NomSymbol PropSymbol RelSymbol StateVar f
 
 prop_read_Opaque :: TestFormula Opaque -> Bool
-prop_read_Opaque = metaprop_read_Opaque
+prop_read_Opaque = metap_read_Opaque
 
 prop_read_AtNomOpaque :: TestFormula (At Nom Opaque) -> Bool
-prop_read_AtNomOpaque = metaprop_read_AtNomOpaque
+prop_read_AtNomOpaque = metap_read_AtNomOpaque

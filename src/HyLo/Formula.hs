@@ -1,7 +1,7 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
 module HyLo.Formula(Formula(..), nnf, composeFold, composeMap, mapSig, freeVars,
                     --
-                    prop_read, metaprop_read_Formula)
+                    prop_read, metap_read_Formula)
 
 where
 
@@ -339,12 +339,12 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v)
     coarbitrary (E f)        = variant 15 . coarbitrary f
     coarbitrary (Down x f)   = variant 16 . coarbitrary x . coarbitrary f
 
-metaprop_read_Formula :: (Show n, Read n, Eq n,
-                          Show p, Read p, Eq p,
-                          Show r, Read r, Eq r,
-                          Show v, Read v, Eq v)
-                      => Formula n p r v -> Bool
-metaprop_read_Formula f = (\fun -> (fun f) == (fun . read . show $ f)) show
+metap_read_Formula :: (Show n, Read n, Eq n,
+                       Show p, Read p, Eq p,
+                       Show r, Read r, Eq r,
+                       Show v, Read v, Eq v)
+                   => Formula n p r v -> Bool
+metap_read_Formula f = (\fun -> (fun f) == (fun . read . show $ f)) show
 
 prop_read :: Formula NomSymbol PropSymbol RelSymbol StateVar -> Bool
-prop_read = metaprop_read_Formula
+prop_read = metap_read_Formula
