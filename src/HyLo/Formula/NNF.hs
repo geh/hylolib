@@ -242,16 +242,21 @@ unsafeFromF f@(_ F.:&: _)        = (Opaque . Conj) `liftM`
                                    (mapM unsafeFromF $ listifyC f)
 unsafeFromF f@(_ F.:|: _)        = (Opaque . Disj) `liftM`
                                    (mapM unsafeFromF $ listifyD f)
-unsafeFromF   (F.Diam r f)       = let diam = \(Opaque f') -> Opaque (Diam r f')
-                                   in  diam `liftM` (unsafeFromF f)
-unsafeFromF   (F.Box  r f)       = let box  = \(Opaque f') -> Opaque (Box r f')
-                                   in  box `liftM` (unsafeFromF f)
-unsafeFromF   (F.At n f)         = let at  = \(Opaque f') -> Opaque (At   n f')
-                                   in  at `liftM` (unsafeFromF f)
-unsafeFromF   (F.Atv v f)        = let atv = \(Opaque f') -> Opaque (Atv  v f')
-                                   in  atv `liftM` (unsafeFromF f)
-unsafeFromF   (F.Down v f)       = let down = \(Opaque f') -> Opaque (Down v f')
-                                   in  down `liftM` (unsafeFromF f)
+unsafeFromF   (F.Diam r f)       = do op <- unsafeFromF f
+                                      case op of
+                                        Opaque f' -> return $ Opaque (Diam r f')
+unsafeFromF   (F.Box  r f)       = do op <- unsafeFromF f
+                                      case op of
+                                        Opaque f' -> return $ Opaque (Box r f')
+unsafeFromF   (F.At n f)         = do op <- unsafeFromF f
+                                      case op of
+                                        Opaque f' -> return $ Opaque (At n f')
+unsafeFromF   (F.Atv v f)        = do op <- unsafeFromF f
+                                      case op of
+                                        Opaque f' -> return $ Opaque (Atv v f')
+unsafeFromF   (F.Down v f)       = do op <- unsafeFromF f
+                                      case op of
+                                        Opaque f' -> return $ Opaque (Down v f')
 unsafeFromF f                    = fail $ "unsafeFromF: Unexpected formula: " ++
                                           showDebugF f
 
