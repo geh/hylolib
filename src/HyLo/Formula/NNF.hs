@@ -8,14 +8,16 @@ module HyLo.Formula.NNF(
     HasSubformula(..), HasSubformulas(..),
     HasLabel(..), ModalOp(..), boundVar,
     Flatten(..), OnSubf(..),
-    InstanceFreeVar(..), replaceNom,
+    InstanceFreeVar(..), mapSig, replaceNom,
     AtFormulaCases(..), defaultIs,
     CaseAnalysis(..),
     Formula(..),
     opaque, nnfAtFormula,
     --
     metap_read_Opaque,      prop_read_Opaque,
-    metap_read_AtNomOpaque, prop_read_AtNomOpaque)
+    metap_read_AtNomOpaque, prop_read_AtNomOpaque,
+    prop_mapSig,
+    prop_replaceNom )
 
 where
 
@@ -449,6 +451,36 @@ instance Negation (Formula n p r v) Opaque Opaque where
     neg (Opaque f@Opaque{})   = neg f
 
 
+mapSig :: (n -> n')
+       -> (p -> p')
+       -> (r -> r')
+       -> (v -> v')
+       -> Formula n  p  r  v  f
+       -> Formula n' p' r' v' f
+mapSig _  _  _  _  Top         = Top
+mapSig _  _  _  _  NegTop      = NegTop
+--
+mapSig fn _  _  _  (Nom  i)    = Nom  (fn i)
+mapSig _  fp _  _  (Prop p)    = Prop (fp p)
+mapSig _  _  _  fv (SVar x)    = SVar (fv x)
+--
+mapSig fn _  _  _  (NegNom  i) = NegNom  (fn i)
+mapSig _  fp _  _  (NegProp p) = NegProp (fp p)
+mapSig _  _  _  fv (NegSVar x) = NegSVar (fv x)
+--
+mapSig fn fp fr fv (Disj fs)   = Disj (map (mapSig fn fp fr fv) fs)
+mapSig fn fp fr fv (Conj fs)   = Conj (map (mapSig fn fp fr fv) fs)
+--
+mapSig fn fp fr fv (Diam r f)  = Diam (fr r) (mapSig fn fp fr fv f)
+mapSig fn fp fr fv (Box  r f)  = Box  (fr r) (mapSig fn fp fr fv f)
+--
+mapSig fn fp fr fv (At  i f)   = At  (fn i) (mapSig fn fp fr fv f)
+mapSig fn fp fr fv (Atv x f)   = Atv (fv x) (mapSig fn fp fr fv f)
+--
+mapSig fn fp fr fv (Down x f)  = Down (fv x) (mapSig fn fp fr fv f)
+--
+mapSig fn fp fr fv (Opaque f)  = Opaque (mapSig fn fp fr fv f)
+
 replaceNom :: Eq n => n -> n -> Formula n p r v f -> Formula n p r v f
 replaceNom i i' f@(Nom j)    = if i == j then Nom i' else f
 replaceNom i i' f@(NegNom j) = if i == j then NegNom i' else f
@@ -672,3 +704,16 @@ prop_read_Opaque = metap_read_Opaque
 
 prop_read_AtNomOpaque :: TestFormula (At Nom Opaque) -> Bool
 prop_read_AtNomOpaque = metap_read_AtNomOpaque
+
+prop_mapSig :: (NomSymbol -> NomSymbol)
+            -> (PropSymbol -> PropSymbol)
+            -> (RelSymbol -> RelSymbol)
+            -> (StateVar -> StateVar)
+            -> TestFormula (At Nom Opaque)
+            -> Bool
+prop_mapSig fn fp fr fv f = (unNNF . mapSig fn fp fr fv $ f) ==
+                            (F.mapSig fn fp fr fv . unNNF $ f)
+
+prop_replaceNom :: NomSymbol -> NomSymbol -> TestFormula (At Nom Opaque) -> Bool
+prop_replaceNom i j f = replaceNom i j f == mapSig (repl i j) id id id f
+    where repl a b c = if c == a then b else c
