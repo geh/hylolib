@@ -1,10 +1,11 @@
 {-# OPTIONS_GHC -fglasgow-exts -fallow-undecidable-instances #-}
 module HyLo.Model.Herbrand( HerbrandModel, herbrand, inducedModel,
-                            prop_sets_are_true )
+                            unit_tests )
 
 where
 
 import Test.QuickCheck ( Arbitrary(..) )
+import HyLo.Test       ( UnitTest, runTest )
 
 import Data.Set ( Set )
 import qualified Data.Set as Set
@@ -106,3 +107,6 @@ prop_sets_are_true es ps rs g = and $ [(m,g) |= f | f <- Set.toList es] ++
                                       [(m,g) |= f | f <- Set.toList ps] ++
                                       [(m,g) |= f | f <- Set.toList rs]
     where m = herbrand es ps rs
+
+unit_tests :: UnitTest
+unit_tests = [("forms in sets are true", runTest prop_sets_are_true)]

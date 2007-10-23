@@ -14,15 +14,16 @@ module HyLo.Formula.NNF(
     Formula(..),
     opaque, nnfAtFormula,
     --
-    metap_read_Opaque,      prop_read_Opaque,
-    metap_read_AtNomOpaque, prop_read_AtNomOpaque,
-    prop_mapSig,
-    prop_replaceNom )
+    metap_read_Opaque, metap_read_AtNomOpaque,
+    unit_tests )
 
 where
 
 import Test.QuickCheck ( Arbitrary(..) )
+import HyLo.Test       ( UnitTest, runTest )
 import Control.Monad   ( liftM )
+
+import Text.Show.Functions ()
 
 import Text.Read ( Read(..) )
 
@@ -717,3 +718,11 @@ prop_mapSig fn fp fr fv f = (unNNF . mapSig fn fp fr fv $ f) ==
 prop_replaceNom :: NomSymbol -> NomSymbol -> TestFormula (At Nom Opaque) -> Bool
 prop_replaceNom i j f = replaceNom i j f == mapSig (repl i j) id id id f
     where repl a b c = if c == a then b else c
+
+unit_tests :: UnitTest
+unit_tests = [
+    ("read/show - F Opaque",          runTest prop_read_Opaque),
+    ("read/show - F (At Nom Opaque)", runTest prop_read_AtNomOpaque),
+    ("mapSig works",                  runTest prop_mapSig),
+    ("replaceNom/mapSig",             runTest prop_replaceNom)
+  ]

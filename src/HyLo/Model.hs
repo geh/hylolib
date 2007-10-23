@@ -4,7 +4,7 @@ module HyLo.Model ( Model, worlds, succs, valP, valN,
                     Valuation, newVal, (!!), (??),
                     ModelsRel(..),
                     --
-                    prop_equiv_ref, prop_read_equiv, prop_lem, prop_neg
+                    unit_tests
 )
 
 where
@@ -12,7 +12,8 @@ where
 import Prelude hiding ( (!!) )
 
 import Test.QuickCheck ( Arbitrary(..), Gen, Property, elements, forAll )
-import Control.Monad ( liftM, liftM2 )
+import HyLo.Test       ( UnitTest, runTest )
+import Control.Monad   ( liftM, liftM2 )
 
 import Data.Maybe ( fromMaybe )
 
@@ -274,3 +275,11 @@ prop_lem m f = forAll (valuationFor m) $ \g ->
 prop_neg :: TestModel ->  TestFormula -> Property
 prop_neg m f = forAll (valuationFor m) $ \g ->
                  forAll (worldOf m) $ \w -> (m,g,w) |/= f || (m,g,w) |/= Neg f
+
+unit_tests :: UnitTest
+unit_tests = [
+    ("equiv is reflexive",     runTest prop_equiv_ref),
+    ("read/show modulo equiv", runTest prop_read_equiv),
+    ("law of excluded middle", runTest prop_lem),
+    ("closed under negation",  runTest prop_neg)
+  ]

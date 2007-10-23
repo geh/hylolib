@@ -1,11 +1,13 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
 module HyLo.Formula(Formula(..), nnf, composeFold, composeMap, mapSig, freeVars,
                     --
-                    prop_read, metap_read_Formula)
+                    metap_read_Formula, unit_tests)
 
 where
 
-import Test.QuickCheck( Arbitrary(..), oneof, sized, variant )
+import Test.QuickCheck ( Arbitrary(..), oneof, sized, variant )
+import HyLo.Test       ( UnitTest, runTest )
+
 import Control.Monad  ( liftM2 )
 import Control.Applicative ( (<$>) )
 
@@ -348,3 +350,6 @@ metap_read_Formula f = (\fun -> (fun f) == (fun . read . show $ f)) show
 
 prop_read :: Formula NomSymbol PropSymbol RelSymbol StateVar -> Bool
 prop_read = metap_read_Formula
+
+unit_tests :: UnitTest
+unit_tests = [("read/show", runTest prop_read)]

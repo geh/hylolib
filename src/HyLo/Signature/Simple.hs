@@ -5,14 +5,12 @@ module HyLo.Signature.Simple( SimpleSignature,
                               RelSymbol(..), inv,
                               StateVar(..),
                               --
-                              prop_read_PropSymbol,
-                              prop_read_NomSymbol,
-                              prop_read_StateVar,
-                              prop_read_RelSymbol )
+                              unit_tests )
 
 where
 
 import Test.QuickCheck ( Arbitrary(..), oneof, variant )
+import HyLo.Test       ( UnitTest, runTest )
 import Control.Monad   ( liftM )
 
 import HyLo.Signature ( Signature )
@@ -85,3 +83,11 @@ prop_read_StateVar   x = x == (read . show $ x)
 
 prop_read_RelSymbol  :: RelSymbol -> Bool
 prop_read_RelSymbol  r = r == (read . show $ r)
+
+unit_tests :: UnitTest
+unit_tests = [
+    ("read/show - PropSymbol", runTest prop_read_PropSymbol),
+    ("read/show - NomSymbol",  runTest prop_read_NomSymbol),
+    ("read/show - StateVar",   runTest prop_read_StateVar),
+    ("read/show - RelSymbol",  runTest prop_read_RelSymbol)
+  ]

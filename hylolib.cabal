@@ -15,6 +15,7 @@ Exposed-modules:     HyLo.Signature
                      HyLo.Formula.NNF.TypeLevel
                      HyLo.Model
                      HyLo.Model.Herbrand
+                     HyLo.Test
                      Data.EnumSet
                      Data.EnumMap
                      Data.Map.Arbitrary

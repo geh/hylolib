@@ -1,0 +1,100 @@
+module HyLo.Test ( ModuleName, TestName, TestResult(..), UnitTest,
+                   runTest, testSuite )
+
+where
+
+import Test.QuickCheck
+
+import Data.List     ( sort, group, intersperse )
+import Text.Printf   ( printf )
+import System.Random ( StdGen, newStdGen, split )
+import Control.Monad ( forM )
+
+type ModuleName = String
+type TestName   = String
+type UnitTest   = [(TestName, IO TestResult)]
+
+data TestResult = OK | EXHAUSTED | FAILED deriving (Eq, Show, Enum)
+
+runTest :: Testable a => a -> IO TestResult
+runTest = mycheck defaultConfig
+
+testSuite :: [(ModuleName, UnitTest)] -> IO [(ModuleName, [TestResult])]
+testSuite test_suite = do
+  forM test_suite $ \(modName, unit_tests) -> do
+      printf "Testing module %s\n" modName
+      let max_len = maximum . map (length . fst) . concatMap snd $ test_suite
+      --
+      rs <- forM unit_tests $ \(testName, test_action) -> do
+              printf "  %s" $ take (max_len + 10) (testName ++ repeat '.')
+              test_action
+      --
+      putStrLn ""
+      return (modName, rs)
+
+-- ---- What follows was "borrowed" from Test.QuickCheck
+-- ---- and adapted to return the test result
+
+mycheck :: Testable a => Config -> a -> IO TestResult
+mycheck config a =
+  do rnd <- newStdGen
+     tests config (evaluate a) rnd 0 0 []
+
+tests :: Config
+      -> Gen Result
+      -> StdGen
+      -> Int
+      -> Int
+      -> [[String]]
+      -> IO TestResult
+tests config gen rnd0 ntest nfail stamps
+  | ntest == configMaxTest config = do done "OK, passed" ntest stamps
+                                       return OK
+    --
+  | nfail == configMaxFail config = do done "Arguments exhausted after" ntest stamps
+                                       return EXHAUSTED
+    --
+  | otherwise               =
+      do putStr (configEvery config ntest (arguments result))
+         case ok result of
+           Nothing    ->
+             tests config gen rnd1 ntest (nfail+1) stamps
+           Just True  ->
+             tests config gen rnd1 (ntest+1) nfail (stamp result:stamps)
+           Just False -> do
+             putStr ( "Falsifiable, after "
+                   ++ show ntest
+                   ++ " tests:\n"
+                   ++ unlines (arguments result)
+                    )
+             return FAILED
+     where
+      result      = generate (configSize config ntest) rnd2 gen
+      (rnd1,rnd2) = split rnd0
+
+done :: String -> Int -> [[String]] -> IO ()
+done mesg ntest stamps =
+  do putStr ( mesg ++ " " ++ show ntest ++ " tests" ++ table )
+ where
+  table = display
+        . map entry
+        . reverse
+        . sort
+        . map pairLength
+        . group
+        . sort
+        . filter (not . null)
+        $ stamps
+  --
+  display []  = ".\n"
+  display [x] = " (" ++ x ++ ").\n"
+  display xs  = ".\n" ++ unlines (map (++ ".") xs)
+  --
+  pairLength xss@(xs:_) = (length xss, xs)
+  pairLength _          = error "pairLength: can't happen!"
+  --
+  entry (n, xs)         = percentage n ntest
+                        ++ " "
+                        ++ concat (intersperse ", " xs)
+  --
+  percentage n m        = show ((100 * n) `div` m) ++ "%"
