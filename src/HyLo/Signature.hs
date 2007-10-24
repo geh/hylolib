@@ -58,6 +58,9 @@ isSubsignatureOf :: (Ord n, Ord p, Ord r)
 class HasSignature a n p r | a -> n, a -> p, a -> r where
     getSignature :: a -> Signature n p r
 
+instance HasSignature (Signature n p r) n p r where
+    getSignature = id
+
 instance (Ord n, Ord p, Ord r) => Monoid (Signature n p r) where
     mempty  = emptySignature
     mappend = merge
