@@ -4,6 +4,7 @@ module HyLo.Model ( Model, worlds, succs, valP, valN,
                     Valuation, newVal, (!!), (??),
                     ModelsRel(..),
                     --
+                    modelFor, valuationFor, worldOf,
                     unit_tests
 )
 
@@ -11,9 +12,10 @@ where
 
 import Prelude hiding ( (!!) )
 
-import Test.QuickCheck ( Arbitrary(..), Gen, Property, elements, forAll )
-import HyLo.Test       ( UnitTest, runTest )
-import Control.Monad   ( liftM, liftM2 )
+import Test.QuickCheck     ( Arbitrary(..), Gen, Property, elements, forAll )
+import HyLo.Test           ( UnitTest, runTest )
+import Control.Monad       ( liftM, liftM2, filterM )
+import Control.Applicative ( (<$>) )
 
 import Data.Maybe ( fromMaybe )
 
@@ -100,7 +102,7 @@ model :: (RelRepr rs r w, ValRepr ps p w, ValNomRepr ns n w)
       => Set w -> rs -> ps -> ns -> Signature n p r -> Model w n p r
 model ws rs ps ns s = Model ws (asSuccs rs) (asVal ps) (asValN ns) s
 
-data Valuation v w = Valuation (Map v w) w deriving ( Show )
+data Valuation v w = Valuation (Map v w) w deriving ( Read, Show )
 
 newVal :: a -> Valuation var a
 newVal = Valuation Map.empty
@@ -245,13 +247,32 @@ instance (Ord w, Ord n, Ord p, Ord r,
                                     coarbitrary n .
                                     coarbitrary s
 
+modelFor :: (Ord n, Ord r, Ord p, HasSignature x n p r)
+         => x
+         -> Gen (Model Int n p r)
+modelFor x =
+    do (w,ws) <- arbitrary -- carrier set must be non empty
+       let dom     =  w:ws
+           sublist = filterM (const arbitrary)
+           s       = getSignature x
+           ap p r  = mapM p (Set.toList . r $ s)
+       rs <- ap (\r -> sublist [(v,r,v') | v <- dom, v' <- dom]) relSymbols
+       ps <- ap (\p -> map (\a -> (p,a)) <$> sublist dom)  propSymbols
+       ns <- ap (\i -> (,) i <$> elements dom) nomSymbols
+       --
+       return $ model (Set.fromList dom)
+                      (concat rs)
+                      (concat ps)
+                      (Map.fromList ns, w)
+                      s
+
 instance (Arbitrary v, Arbitrary w, Ord v) => Arbitrary (Valuation v w) where
     arbitrary = liftM2 Valuation arbitrary arbitrary
     coarbitrary (Valuation m w) = coarbitrary m . coarbitrary w
 
 valuationFor :: (Arbitrary v, Ord v, Arbitrary w)
              => Model w n p r -> Gen (Valuation v w)
-valuationFor m = do def <- arbitrary
+valuationFor m = do def <- worldOf m
                     vs  <- arbitrary
                     vws <- mapM (\k -> (,) k `liftM` worldOf m) vs
                     return $ Valuation (Map.fromList vws) def
@@ -268,18 +289,79 @@ prop_equiv_ref m = m `equiv` m
 prop_read_equiv :: TestModel -> Bool
 prop_read_equiv m = (read . show $ m) `equiv` m
 
-prop_lem :: TestModel -> TestFormula -> Property
-prop_lem m f = forAll (valuationFor m) $ \g ->
-                 forAll (worldOf m) $ \w -> (m,g,w) |= f || (m,g,w) |= Neg f
+prop_lem ::  TestFormula -> Property
+prop_lem f = forAll (modelFor f) $ \m ->
+                 forAll (valuationFor m) $ \g ->
+                     forAll (worldOf m) $ \w -> (m,g,w) |= f || (m,g,w) |= Neg f
 
 prop_neg :: TestModel ->  TestFormula -> Property
 prop_neg m f = forAll (valuationFor m) $ \g ->
                  forAll (worldOf m) $ \w -> (m,g,w) |/= f || (m,g,w) |/= Neg f
+
+prop_nnfPreservesSat :: TestFormula -> Property
+prop_nnfPreservesSat f =
+  forAll (modelFor f) $ \m ->
+    forAll (valuationFor m) $ \g ->
+      forAll (worldOf m) $ \w ->
+        (m,g,w) |= f == (m,g,w) |= F.nnf f
+
+prop_axK :: RelSymbol -> TestFormula -> TestFormula -> Property
+prop_axK r p q = mp_valid $ (Box r $ p :-->: q) :-->: (Box r p) :-->: (Box r q)
+
+prop_axKAt :: NomSymbol -> TestFormula -> TestFormula -> Property
+prop_axKAt i p q = mp_valid $ (At i $ p :-->: q) :-->: (At i p) :-->: (At i q)
+
+prop_axKAtv :: StateVar -> TestFormula -> TestFormula -> Property
+prop_axKAtv x p q = mp_valid $ (Atv x $ p :-->: q) :-->:
+                               (Atv x p) :-->: (Atv x q)
+
+prop_axKDown :: StateVar -> TestFormula -> TestFormula -> Property
+prop_axKDown x p q = mp_valid $ (Down x $ p :-->: q) :-->:
+                                (Down x p) :-->: (Down x q)
+
+
+prop_axKA:: TestFormula -> TestFormula -> Property
+prop_axKA p q = mp_valid $ (A $ p :-->: q) :-->: (A p) :-->: (A q)
+
+prop_axDualBoxDiam :: RelSymbol -> TestFormula -> Property
+prop_axDualBoxDiam r p = mp_valid $ (Box r p) :<-->: (Neg $ Diam r (Neg p))
+
+
+prop_axSelfDualAt :: NomSymbol -> TestFormula -> Property
+prop_axSelfDualAt i p = mp_valid $ (At i p) :<-->: (Neg $ At i (Neg p))
+
+prop_axSelfDualAtv :: StateVar -> TestFormula -> Property
+prop_axSelfDualAtv x p = mp_valid $ (Atv x p) :<-->: (Neg $ Atv x (Neg p))
+
+prop_axSelfDualDown :: StateVar -> TestFormula -> Property
+prop_axSelfDualDown x p = mp_valid $ (Down x p) :<-->: (Neg $ Down x (Neg p))
+
+prop_axDualAE :: TestFormula -> Property
+prop_axDualAE p = mp_valid $ (A p) :<-->: (Neg $ E (Neg p))
+
+
+mp_valid :: TestFormula -> Property
+mp_valid f = forAll (modelFor f) $ \m ->
+               forAll (valuationFor m) $ \g ->
+                 forAll (worldOf m) $ \w ->
+                   (m,g,w) |= f
+
 
 unit_tests :: UnitTest
 unit_tests = [
     ("equiv is reflexive",     runTest prop_equiv_ref),
     ("read/show modulo equiv", runTest prop_read_equiv),
     ("law of excluded middle", runTest prop_lem),
-    ("closed under negation",  runTest prop_neg)
+    ("closed under negation",  runTest prop_neg),
+    ("nnf preserves sat",      runTest prop_nnfPreservesSat),
+    ("axiom K",                runTest prop_axK),
+    ("axiom K@",               runTest prop_axKAt),
+    ("axiom K@x",              runTest prop_axKAtv),
+    ("axiom KDown",            runTest prop_axKDown),
+    ("axiom KA",               runTest prop_axKA),
+    ("axiom dual [] - <>",     runTest prop_axDualBoxDiam),
+    ("axiom self-dual-@",      runTest prop_axSelfDualAt),
+    ("axiom self-dual-@x",     runTest prop_axSelfDualAtv),
+    ("axiom self-dual-down",   runTest prop_axSelfDualDown),
+    ("axiom dual A - E",       runTest prop_axDualAE)
   ]
