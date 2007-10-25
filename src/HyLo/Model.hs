@@ -17,7 +17,7 @@ import HyLo.Test           ( UnitTest, runTest )
 import Control.Monad       ( liftM, liftM2, filterM )
 import Control.Applicative ( (<$>) )
 
-import Data.Maybe ( fromMaybe )
+import Data.Maybe ( fromMaybe, catMaybes )
 
 import Data.Foldable ( Foldable, toList )
 
@@ -33,10 +33,10 @@ import Text.Read ( Read(..) )
 import Text.ParserCombinators.ReadPrec ( lift )
 import Text.ParserCombinators.ReadP ( string )
 
-import HyLo.Signature ( Signature, HasSignature(..),
+import HyLo.Signature ( Signature, HasSignature(..), IsRelSym(invRel),
                         nomSymbols, propSymbols, relSymbols )
 
-import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol, StateVar )
+import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol, StateVar, inv )
 
 import HyLo.Formula ( Formula(..) )
 import qualified HyLo.Formula as F
@@ -247,7 +247,7 @@ instance (Ord w, Ord n, Ord p, Ord r,
                                     coarbitrary n .
                                     coarbitrary s
 
-modelFor :: (Ord n, Ord r, Ord p, HasSignature x n p r)
+modelFor :: (Ord n, IsRelSym r, Ord p, HasSignature x n p r)
          => x
          -> Gen (Model Int n p r)
 modelFor x =
@@ -257,11 +257,12 @@ modelFor x =
            s       = getSignature x
            ap p r  = mapM p (Set.toList . r $ s)
        rs <- ap (\r -> sublist [(v,r,v') | v <- dom, v' <- dom]) relSymbols
+       let rsI = map (map (\(v,r,v') -> do r' <- invRel r; return (v',r',v))) rs
        ps <- ap (\p -> map (\a -> (p,a)) <$> sublist dom)  propSymbols
        ns <- ap (\i -> (,) i <$> elements dom) nomSymbols
        --
        return $ model (Set.fromList dom)
-                      (concat rs)
+                      (concat rs ++ catMaybes (concat rsI))
                       (concat ps)
                       (Map.fromList ns, w)
                       s
@@ -339,6 +340,8 @@ prop_axSelfDualDown x p = mp_valid $ (Down x p) :<-->: (Neg $ Down x (Neg p))
 prop_axDualAE :: TestFormula -> Property
 prop_axDualAE p = mp_valid $ (A p) :<-->: (Neg $ E (Neg p))
 
+prop_axPast :: RelSymbol -> TestFormula -> Property
+prop_axPast r p = mp_valid $ (p :-->: (Box r $ Diam (inv r) p))
 
 mp_valid :: TestFormula -> Property
 mp_valid f = forAll (modelFor f) $ \m ->
@@ -363,5 +366,6 @@ unit_tests = [
     ("axiom self-dual-@",      runTest prop_axSelfDualAt),
     ("axiom self-dual-@x",     runTest prop_axSelfDualAtv),
     ("axiom self-dual-down",   runTest prop_axSelfDualDown),
-    ("axiom dual A - E",       runTest prop_axDualAE)
+    ("axiom dual A - E",       runTest prop_axDualAE),
+    ("axiom past",             runTest prop_axPast)
   ]

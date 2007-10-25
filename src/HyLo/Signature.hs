@@ -5,7 +5,7 @@ module HyLo.Signature( Signature, emptySignature, buildSignature,
                        addRelToSignature, merge,
                        relSymbols, propSymbols, nomSymbols,
                        isSubsignatureOf,
-                       HasSignature(..) )
+                       HasSignature(..), IsRelSym(..) )
 
 where
 
@@ -64,6 +64,9 @@ instance HasSignature (Signature n p r) n p r where
 instance (Ord n, Ord p, Ord r) => Monoid (Signature n p r) where
     mempty  = emptySignature
     mappend = merge
+
+class Ord r => IsRelSym r where
+    invRel :: r -> Maybe r
 
 -- ----------------------
 -- QuickCheck stuff

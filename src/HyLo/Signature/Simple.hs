@@ -13,7 +13,7 @@ import Test.QuickCheck ( Arbitrary(..), oneof, variant )
 import HyLo.Test       ( UnitTest, runTest )
 import Control.Monad   ( liftM )
 
-import HyLo.Signature ( Signature )
+import HyLo.Signature ( Signature, IsRelSym(..) )
 
 import Text.Read ( Read(..) )
 import Text.ParserCombinators.ReadPrec( get, (<++) )
@@ -61,6 +61,9 @@ instance Read RelSymbol where
 inv :: RelSymbol -> RelSymbol
 inv (   RelSymbol r) = InvRelSymbol r
 inv (InvRelSymbol r) = RelSymbol r
+
+instance IsRelSym RelSymbol where
+    invRel = Just . inv
 
 type SimpleSignature = Signature NomSymbol PropSymbol RelSymbol
 
