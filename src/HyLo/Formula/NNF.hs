@@ -646,6 +646,15 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v,
 
 instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v,
           Arbitrary (Formula n p r v f))
+      => Arbitrary (Formula n p r v (Down f)) where
+    arbitrary   = do f <- arbitrary
+                     x <- arbitrary
+                     return $ Down x f
+    --
+    coarbitrary = coarbitrary . unNNF
+
+instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v,
+          Arbitrary (Formula n p r v f))
       => Arbitrary (Formula n p r v (Diam f)) where
     arbitrary   = do f <- arbitrary
                      r <- arbitrary
