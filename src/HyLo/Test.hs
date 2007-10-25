@@ -1,5 +1,6 @@
 module HyLo.Test ( ModuleName, TestName, TestResult(..), UnitTest,
-                   runTest, testSuite )
+                   runTest, runTestWith, Config(..), defaultConfig,
+                   testSuite )
 
 where
 
@@ -12,12 +13,15 @@ import Control.Monad ( forM )
 
 type ModuleName = String
 type TestName   = String
-type UnitTest   = [(TestName, IO TestResult)]
+type UnitTest   = [(TestName, (Int -> IO TestResult))]
 
 data TestResult = OK | EXHAUSTED | FAILED deriving (Eq, Show, Enum)
 
-runTest :: Testable a => a -> IO TestResult
-runTest = mycheck defaultConfig
+runTest :: Testable a => a -> (Int -> IO TestResult)
+runTest = runTestWith defaultConfig
+
+runTestWith :: Testable a => Config -> a -> (Int -> IO TestResult)
+runTestWith cfg = mycheck cfg
 
 testSuite :: [(ModuleName, UnitTest)] -> IO [(ModuleName, [TestResult])]
 testSuite test_suite = do
@@ -27,7 +31,7 @@ testSuite test_suite = do
       --
       rs <- forM unit_tests $ \(testName, test_action) -> do
               printf "  %s" $ take (max_len + 10) (testName ++ repeat '.')
-              test_action
+              test_action (max_len + 17)
       --
       putStrLn ""
       return (modName, rs)
@@ -35,32 +39,36 @@ testSuite test_suite = do
 -- ---- What follows was "borrowed" from Test.QuickCheck
 -- ---- and adapted to return the test result
 
-mycheck :: Testable a => Config -> a -> IO TestResult
-mycheck config a =
+mycheck :: Testable a => Config -> a -> (Int -> IO TestResult)
+mycheck config a indent =
   do rnd <- newStdGen
-     tests config (evaluate a) rnd 0 0 []
+     tests config (evaluate a) rnd 0 0 indent []
 
 tests :: Config
       -> Gen Result
       -> StdGen
       -> Int
       -> Int
+      -> Int
       -> [[String]]
       -> IO TestResult
-tests config gen rnd0 ntest nfail stamps
-  | ntest == configMaxTest config = do done "OK, passed" ntest stamps
+tests config gen rnd0 ntest nfail indent stamps
+  | ntest == configMaxTest config = do done "OK, passed" ntest indent stamps
                                        return OK
     --
-  | nfail == configMaxFail config = do done "Arguments exhausted after" ntest stamps
+  | nfail == configMaxFail config = do done "Arguments exhausted after"
+                                            ntest
+                                            indent
+                                            stamps
                                        return EXHAUSTED
     --
   | otherwise               =
       do putStr (configEvery config ntest (arguments result))
          case ok result of
            Nothing    ->
-             tests config gen rnd1 ntest (nfail+1) stamps
+             tests config gen rnd1 ntest (nfail+1) indent stamps
            Just True  ->
-             tests config gen rnd1 (ntest+1) nfail (stamp result:stamps)
+             tests config gen rnd1 (ntest+1) nfail indent (stamp result:stamps)
            Just False -> do
              putStr ( "Falsifiable, after "
                    ++ show ntest
@@ -72,8 +80,8 @@ tests config gen rnd0 ntest nfail stamps
       result      = generate (configSize config ntest) rnd2 gen
       (rnd1,rnd2) = split rnd0
 
-done :: String -> Int -> [[String]] -> IO ()
-done mesg ntest stamps =
+done :: String -> Int -> Int -> [[String]] -> IO ()
+done mesg ntest indent stamps =
   do putStr ( mesg ++ " " ++ show ntest ++ " tests" ++ table )
  where
   table = display
@@ -88,7 +96,9 @@ done mesg ntest stamps =
   --
   display []  = ".\n"
   display [x] = " (" ++ x ++ ").\n"
-  display xs  = ".\n" ++ unlines (map (++ ".") xs)
+  display xs  = ".\n" ++ unlines (map (\s -> blank ++ s ++ ".") $ xs)
+  --
+  blank = take indent (repeat ' ')
   --
   pairLength xss@(xs:_) = (length xss, xs)
   pairLength _          = error "pairLength: can't happen!"
