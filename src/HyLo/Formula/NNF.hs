@@ -673,15 +673,15 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v,
 
 instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v, Eq v)
       => Arbitrary (Formula n p r v Disj) where
-    arbitrary   = do fs <- arbitrary
-                     return $ Disj (fs :: [Formula n p r v Opaque])
+    arbitrary   = do (f,fs) <- arbitrary
+                     return $ Disj (f:fs :: [Formula n p r v Opaque])
     --
     coarbitrary = coarbitrary . unNNF
 
 instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v, Eq v)
       => Arbitrary (Formula n p r v Conj) where
-    arbitrary   = do fs <- arbitrary
-                     return $ Conj (fs :: [Formula n p r v Opaque])
+    arbitrary   = do (f,fs) <- arbitrary
+                     return $ Conj (f:fs :: [Formula n p r v Opaque])
     --
     coarbitrary = coarbitrary . unNNF
 
