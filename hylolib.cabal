@@ -5,7 +5,7 @@ License:             GPL
 License-file:        LICENSE
 Author:              Daniel Gorin
 Maintainer:          dgorin@dc.uba.ar
-Build-Depends:       base, haskell98, QuickCheck
+Build-Depends:       base, haskell98, mtl, QuickCheck
 Exposed-modules:     HyLo.Signature
                      HyLo.Signature.Simple
                      HyLo.Formula

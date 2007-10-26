@@ -1,5 +1,7 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
-module HyLo.Formula(Formula(..), nnf, composeFold, composeMap, mapSig, freeVars,
+module HyLo.Formula(Formula(..), nnf,
+                    composeFold, composeFoldM, composeMap, composeMapM,
+                    mapSig, freeVars,
                     --
                     metap_read_Formula, unit_tests)
 
@@ -8,8 +10,11 @@ where
 import Test.QuickCheck ( Arbitrary(..), oneof, sized, variant )
 import HyLo.Test       ( UnitTest, runTest )
 
-import Control.Monad  ( liftM2 )
-import Control.Applicative ( (<$>) )
+import Text.Show.Functions ()
+
+import Control.Monad          ( liftM2 )
+import Control.Monad.Identity ( runIdentity )
+import Control.Applicative    ( (<$>) )
 
 import Text.Read ( Read(..) )
 
@@ -217,11 +222,12 @@ paren :: ReadPrec a -> ReadPrec a
 paren a = do token "("; r <- reset a; token ")"; return r
 
 
+-- composeXX functions follow the idea from
+-- "A pattern for almost compositional functions", Bringert and Ranta.
 composeFold :: b
-               -> (b -> b -> b)
-               -> (Formula n p r v -> b)
-               -> (Formula n p r v)
-               -> b
+            -> (b -> b -> b)
+            -> (Formula n p r v -> b)
+            -> (Formula n p r v -> b)
 composeFold zero combine g = \e -> case e of
     Neg f      -> g f
     l   :&:  r -> g l `combine` g r
@@ -236,6 +242,27 @@ composeFold zero combine g = \e -> case e of
     E f        -> g f
     Down _ f   -> g f
     _          -> zero
+
+composeFoldM :: Monad m
+             => m b
+             -> (b -> b -> m b)
+             -> (Formula n p r v -> m b)
+             -> (Formula n p r v -> m b)
+composeFoldM zero combine g = \e -> case e of
+    Neg f      -> g f
+    l   :&:  r -> do gl <- g l; gr <- g r; combine gl gr
+    l   :|:  r -> do gl <- g l; gr <- g r; combine gl gr
+    l  :-->: r -> do gl <- g l; gr <- g r; combine gl gr
+    l :<-->: r -> do gl <- g l; gr <- g r; combine gl gr
+    Diam _ f   -> g f
+    Box  _ f   -> g f
+    At   _ f   -> g f
+    Atv  _ f   -> g f
+    A f        -> g f
+    E f        -> g f
+    Down _ f   -> g f
+    _          -> zero
+
 
 composeMap :: (Formula n p r v -> Formula n p r v)
            -> (Formula n p r v -> Formula n p r v)
@@ -253,6 +280,25 @@ composeMap baseCase g = \e -> case e of
     A f        -> A (g f)
     E f        -> E (g f)
     Down x f   -> Down x (g f)
+    f          -> baseCase f
+
+composeMapM :: (Monad m, Functor m)
+            => (Formula n p r v -> m (Formula n p r v))
+            -> (Formula n p r v -> m (Formula n p r v))
+            -> (Formula n p r v -> m (Formula n p r v))
+composeMapM baseCase g = \e -> case e of
+    Neg f      -> Neg <$> (g f)
+    l   :&:  r -> liftM2 (:&:)    (g l) (g r)
+    l   :|:  r -> liftM2 (:|:)    (g l) (g r)
+    l  :-->: r -> liftM2 (:-->:)  (g l) (g r)
+    l :<-->: r -> liftM2 (:<-->:) (g l) (g r)
+    Diam r f   -> Diam r <$> (g f)
+    Box  r f   -> Box  r <$> (g f)
+    At   i f   -> At  i  <$> (g f)
+    Atv  x f   -> Atv x  <$> (g f)
+    A f        -> A <$> (g f)
+    E f        -> E <$> (g f)
+    Down x f   -> Down x <$> (g f)
     f          -> baseCase f
 
 mapSig :: (n -> n')
@@ -348,8 +394,41 @@ metap_read_Formula :: (Show n, Read n, Eq n,
                    => Formula n p r v -> Bool
 metap_read_Formula f = (\fun -> (fun f) == (fun . read . show $ f)) show
 
-prop_read :: Formula NomSymbol PropSymbol RelSymbol StateVar -> Bool
+type TestFormula = Formula NomSymbol PropSymbol RelSymbol StateVar
+
+prop_read :: TestFormula  -> Bool
 prop_read = metap_read_Formula
 
+prop_composeMapId :: TestFormula -> Bool
+prop_composeMapId f = composeMap id id f == f
+
+prop_composeMapMIdent :: (TestFormula -> TestFormula)
+                      -> (TestFormula -> TestFormula)
+                      -> TestFormula
+                      -> Bool
+prop_composeMapMIdent bc g f = composeMap bc g f ==
+                                runIdentity (composeMapM bc' g' f)
+    where bc' = return . bc
+          g'  = return . g
+
+prop_composeFoldMIdent :: Int
+                       -> (Int -> Int -> Int)
+                       -> (TestFormula -> Int)
+                       -> TestFormula
+                       -> Bool
+prop_composeFoldMIdent z c g f = composeFold z c g f ==
+                                  runIdentity (composeFoldM z' c' g' f)
+    where z' = return z
+          c' = \a b -> return (c a b)
+          g' = return . g
+
+
+prop_mapSigId :: TestFormula -> Bool
+prop_mapSigId f = mapSig id id id id f == f
+
 unit_tests :: UnitTest
-unit_tests = [("read/show", runTest prop_read)]
+unit_tests = [("read/show",             runTest prop_read),
+              ("composeMap id",         runTest prop_composeMapId),
+              ("composeMapM Identity",  runTest prop_composeMapMIdent),
+              ("composeFoldM Identity", runTest prop_composeFoldMIdent),
+              ("mapSigId id",           runTest prop_mapSigId)]
