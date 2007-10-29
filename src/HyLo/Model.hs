@@ -2,7 +2,7 @@
 module HyLo.Model ( Model, worlds, succs, valP, valN,
                     model, equiv,
                     Valuation, newVal, (!!), (??),
-                    ModelsRel(..),
+                    ModelsRel(..), (|/=),
                     --
                     modelFor, valuationFor, worldOf,
                     unit_tests
