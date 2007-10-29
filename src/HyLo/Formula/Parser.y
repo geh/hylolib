@@ -64,6 +64,7 @@ import HyLo.Formula ( Formula(..) )
 %left or
 %left and
 %left box ubox dia udia neg
+%right at
 
 %%
 
