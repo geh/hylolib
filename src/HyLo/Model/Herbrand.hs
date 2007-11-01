@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -fglasgow-exts -fallow-undecidable-instances #-}
-module HyLo.Model.Herbrand( HerbrandModel, herbrand, inducedModel,
+module HyLo.Model.Herbrand( HerbrandModel, herbrand, inducedModel, expand,
                             unit_tests )
 
 where
@@ -7,7 +7,7 @@ where
 import Test.QuickCheck ( Arbitrary(..) )
 import HyLo.Test       ( UnitTest, runTest )
 
-import Data.Set ( Set )
+import Data.Set ( Set, union )
 import qualified Data.Set as Set
 
 import Data.Map ( Map )
@@ -15,7 +15,7 @@ import qualified Data.Map as Map
 
 import Data.Foldable ( foldMap, toList )
 
-import HyLo.Formula.NNF ( At, Nom, Prop, Diam )
+import HyLo.Formula.NNF ( At, Nom, Prop, Diam, Formula(At,Nom) )
 
 import qualified HyLo.Formula.NNF as NNF
 
@@ -25,12 +25,14 @@ import HyLo.Signature ( HasSignature(..), Signature, merge, nomSymbols )
 import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol )
 
 data HerbrandModel n p r where
-    H :: Set (NNF.Formula n p r v (At Nom Nom))
+    H :: (Ord n, Ord p, Ord r, Ord v)
+      => Set (NNF.Formula n p r v (At Nom Nom))
       -> Set (NNF.Formula n p r v (At Nom Prop))
       -> Set (NNF.Formula n p r v (At Nom (Diam Nom)))
       -> HerbrandModel n p r
 
-herbrand :: Set (NNF.Formula n p r v (At Nom Nom))
+herbrand :: (Ord n, Ord p, Ord r, Ord v)
+         => Set (NNF.Formula n p r v (At Nom Nom))
          -> Set (NNF.Formula n p r v (At Nom Prop))
          -> Set (NNF.Formula n p r v (At Nom (Diam Nom)))
          -> HerbrandModel n p r
@@ -61,6 +63,10 @@ setSig :: (Ord n, Ord p, Ord r)
        => Set (NNF.Formula n p r v (At Nom f)) -> Signature n p r
 setSig = foldMap getSignature
 
+expand :: Signature n p r -> HerbrandModel n p r -> HerbrandModel n p r
+expand sig (H es ps rs) = H es' ps rs
+    where es' = es `union` Set.fromAscList [At i (Nom i) | i <- is]
+          is  = Set.toAscList (nomSymbols sig)
 
 
 newtype MF a = MF{unMF :: Map a a} deriving Show

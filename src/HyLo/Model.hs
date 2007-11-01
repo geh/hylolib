@@ -1,6 +1,6 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
 module HyLo.Model ( Model, worlds, succs, valP, valN,
-                    model, equiv,
+                    model, equiv, expand,
                     Valuation, newVal, (!!), (??),
                     ModelsRel(..), (|/=),
                     --
@@ -34,7 +34,7 @@ import Text.ParserCombinators.ReadPrec ( lift )
 import Text.ParserCombinators.ReadP ( string )
 
 import HyLo.Signature ( Signature, HasSignature(..), IsRelSym(invRel),
-                        nomSymbols, propSymbols, relSymbols )
+                        nomSymbols, propSymbols, relSymbols, merge )
 
 import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol, StateVar, inv )
 
@@ -101,6 +101,12 @@ instance (Read w, Read n, Read p, Read r, Ord w, Ord n, Ord p, Ord r)
 model :: (RelRepr rs r w, ValRepr ps p w, ValNomRepr ns n w)
       => Set w -> rs -> ps -> ns -> Signature n p r -> Model w n p r
 model ws rs ps ns s = Model ws (asSuccs rs) (asVal ps) (asValN ns) s
+
+expand :: (Ord n, Ord p, Ord r)
+       => Signature n p r
+       -> Model w n p r
+       -> Model w n p r
+expand s m = m{sig = sig m `merge` s}
 
 data Valuation v w = Valuation (Map v w) w deriving ( Read, Show )
 
@@ -281,8 +287,9 @@ valuationFor m = do def <- worldOf m
 worldOf :: Model w n p r -> Gen w
 worldOf m = elements (Set.toList $ worlds m)
 
-type TestModel   = Model Int NomSymbol PropSymbol RelSymbol
-type TestFormula = F.Formula NomSymbol PropSymbol RelSymbol StateVar
+type TestModel     = Model Int NomSymbol PropSymbol RelSymbol
+type TestFormula   = F.Formula NomSymbol PropSymbol RelSymbol StateVar
+type TestSignature = Signature NomSymbol PropSymbol RelSymbol
 
 prop_equiv_ref :: TestModel -> Bool
 prop_equiv_ref m = m `equiv` m
@@ -305,6 +312,13 @@ prop_nnfPreservesSat f =
     forAll (valuationFor m) $ \g ->
       forAll (worldOf m) $ \w ->
         (m,g,w) |= f == (m,g,w) |= F.nnf f
+
+prop_expandDoesNotChangePrev :: TestFormula -> TestSignature -> Property
+prop_expandDoesNotChangePrev f s =
+    forAll (modelFor f) $ \m ->
+        forAll (valuationFor m) $ \g ->
+            forAll (worldOf m) $ \w ->
+                (m, g, w) |= f == (expand s m, g, w) |= f
 
 prop_axK :: RelSymbol -> TestFormula -> TestFormula -> Property
 prop_axK r p q = mp_valid $ (Box r $ p :-->: q) :-->: (Box r p) :-->: (Box r q)
@@ -357,6 +371,7 @@ unit_tests = [
     ("law of excluded middle", runTest prop_lem),
     ("closed under negation",  runTest prop_neg),
     ("nnf preserves sat",      runTest prop_nnfPreservesSat),
+    ("expand preserves prev",  runTest prop_expandDoesNotChangePrev),
     ("axiom K",                runTest prop_axK),
     ("axiom K@",               runTest prop_axKAt),
     ("axiom K@x",              runTest prop_axKAtv),
