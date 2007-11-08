@@ -5,9 +5,11 @@ module HyLo.Signature( Signature, emptySignature, buildSignature,
                        addRelToSignature, merge,
                        relSymbols, propSymbols, nomSymbols,
                        isSubsignatureOf,
-                       HasSignature(..), IsRelSym(..) )
+                       HasSignature(..), IsRelSym(..), hasInv )
 
 where
+
+import Data.Maybe ( isJust )
 
 import Data.Monoid ( Monoid(..) )
 
@@ -67,6 +69,9 @@ instance (Ord n, Ord p, Ord r) => Monoid (Signature n p r) where
 
 class Ord r => IsRelSym r where
     invRel :: r -> Maybe r
+
+hasInv :: IsRelSym r => r -> Bool
+hasInv = isJust . invRel
 
 -- ----------------------
 -- QuickCheck stuff
