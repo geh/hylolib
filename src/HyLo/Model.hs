@@ -1,6 +1,7 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
 module HyLo.Model ( Model, worlds, succs, valP, valN,
-                    model, equiv, expand,
+                    model, equiv, expand, setSignature,
+                    removeWorld, removeWorlds,
                     Valuation, newVal, (!!), (??),
                     ModelsRel(..), (|/=),
                     --
@@ -12,7 +13,8 @@ where
 
 import Prelude hiding ( (!!) )
 
-import Test.QuickCheck     ( Arbitrary(..), Gen, Property, elements, forAll )
+import Test.QuickCheck     ( Arbitrary(..), Gen, Property,
+                             elements, forAll, (==>) )
 import HyLo.Test           ( UnitTest, runTest )
 import Control.Monad       ( liftM, liftM2, filterM )
 import Control.Applicative ( (<$>) )
@@ -23,7 +25,6 @@ import Data.Foldable ( Foldable, toList )
 
 import Data.Map ( Map )
 import qualified Data.Map as Map
-
 import Data.Map.Arbitrary()
 
 import Data.Set ( Set )
@@ -34,7 +35,8 @@ import Text.ParserCombinators.ReadPrec ( lift )
 import Text.ParserCombinators.ReadP ( string )
 
 import HyLo.Signature ( Signature, HasSignature(..), IsRelSym(invRel),
-                        nomSymbols, propSymbols, relSymbols, merge )
+                        nomSymbols, propSymbols, relSymbols,
+                        buildSignature, merge )
 
 import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol, StateVar, inv )
 
@@ -107,6 +109,35 @@ expand :: (Ord n, Ord p, Ord r)
        -> Model w n p r
        -> Model w n p r
 expand s m = m{sig = sig m `merge` s}
+
+setSignature :: (Ord n, Ord p, Ord r)
+             => Signature n p r
+             -> Model w n p r
+             -> Model w n p r
+setSignature s m = expand s m{sig = s'}
+  where s' = buildSignature (nomSymbols  s `Set.intersection` nomSymbols  sm)
+                            (propSymbols s `Set.intersection` propSymbols sm)
+                            (relSymbols  s `Set.intersection` relSymbols  sm)
+        sm = sig m
+
+removeWorld :: Ord w => w -> Model w n p r -> Model w n p r
+removeWorld = removeWorlds . Set.singleton
+
+removeWorlds :: Ord w => Set w -> Model w n p r -> Model w n p r
+removeWorlds ws m = m'
+    where m' = m{worlds = worlds m `Set.difference` ws,
+                 succs  = \r w -> if w `Set.member` ws
+                                    then Set.empty
+                                    else succs m r w `Set.difference` ws,
+                 valP   = \p -> valP m p `Set.difference` ws,
+                 valN   = \n -> let w = valN m n
+                                in if w `Set.member` ws
+                                     then maybe (error "valN remove empty")
+                                                snd
+                                                (Set.minView $ worlds m')
+                                     else w,
+                 sig    = sig m}
+
 
 data Valuation v w = Valuation (Map v w) w deriving ( Read, Show )
 
@@ -320,6 +351,19 @@ prop_expandDoesNotChangePrev f s =
             forAll (worldOf m) $ \w ->
                 (m, g, w) |= f == (expand s m, g, w) |= f
 
+prop_removeWorlds :: TestModel -> Property
+prop_removeWorlds m =
+  Set.size (worlds m) > 1 ==> forAll (worldOf m) $ \w ->
+    let m' = removeWorld w m in
+     and [s == sig m',
+          not $ w `Set.member` worlds m',
+          all (not . (w `Set.member`) . valP m') (toList . propSymbols $ s),
+          all (not . (w ==) . valN m') (toList . nomSymbols $ s),
+          all (not . (w `Set.member`) . uncurry (succs m'))
+              [(r,w') | r <- toList (relSymbols s), w' <- toList (worlds m')]
+         ]
+    where s = sig m
+
 prop_axK :: RelSymbol -> TestFormula -> TestFormula -> Property
 prop_axK r p q = mp_valid $ (Box r $ p :-->: q) :-->: (Box r p) :-->: (Box r q)
 
@@ -372,6 +416,7 @@ unit_tests = [
     ("closed under negation",  runTest prop_neg),
     ("nnf preserves sat",      runTest prop_nnfPreservesSat),
     ("expand preserves prev",  runTest prop_expandDoesNotChangePrev),
+    ("removeWorlds works",     runTest prop_removeWorlds),
     ("axiom K",                runTest prop_axK),
     ("axiom K@",               runTest prop_axKAt),
     ("axiom K@x",              runTest prop_axKAtv),
