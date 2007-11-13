@@ -2,6 +2,7 @@
 module HyLo.Model ( Model, worlds, succs, valP, valN,
                     model, equiv, expand, setSignature,
                     removeWorld, removeWorlds,
+                    namesOf, propsOf,
                     Valuation, newVal, (!!), (??),
                     ModelsRel(..), (|/=),
                     --
@@ -266,6 +267,13 @@ mapRep :: (Ord k, Ord v, Foldable t) => t (k,v) -> Map k (Set v)
 mapRep = fmap setify . Map.fromListWith (.) . map f . toList
     where f (a,b)  = (a, (b:))
           setify x = Set.fromList (x [])
+
+namesOf :: Eq w => w -> Model w n p r -> [n]
+namesOf w m = [n | n <- toList . nomSymbols . getSignature $ m, valN m n == w]
+
+propsOf :: Ord w => w -> Model w n p r -> [p]
+propsOf w m = [p | p <- toList . propSymbols . getSignature $ m,
+                   w `Set.member` valP m p]
 
 -- -----------------------------
 -- QuickCheck stuff
