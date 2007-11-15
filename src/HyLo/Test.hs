@@ -1,6 +1,6 @@
 module HyLo.Test ( ModuleName, TestName, TestResult(..), UnitTest,
                    runTest, runTestWith, Config(..), defaultConfig,
-                   testSuite )
+                   testSuite, testModule, stopOnError, runCompletely )
 
 where
 
@@ -9,46 +9,61 @@ import Test.QuickCheck
 import Data.List     ( sort, group, intersperse )
 import Text.Printf   ( printf )
 import System.Random ( StdGen, newStdGen, split )
-import Control.Monad ( forM )
+import HyLo.Util     ( sequenceUntil )
 
 type ModuleName = String
 type TestName   = String
-type UnitTest   = [(TestName, (Int -> IO TestResult))]
+type Align      = Int
+type TestCase   = TestName -> Align -> IO TestResult
+type UnitTest   = [(TestName, TestCase)]
+
 
 data TestResult = OK | EXHAUSTED | FAILED deriving (Eq, Show, Enum)
 
-runTest :: Testable a => a -> (Int -> IO TestResult)
+runTest :: Testable a => a -> TestCase
 runTest = runTestWith defaultConfig
 
-runTestWith :: Testable a => Config -> a -> (Int -> IO TestResult)
+runTestWith :: Testable a => Config -> a -> TestCase
 runTestWith cfg = mycheck cfg
 
-testSuite :: [(ModuleName, UnitTest)] -> IO [(ModuleName, [TestResult])]
-testSuite test_suite = do
-  forM test_suite $ \(modName, unit_tests) -> do
-      printf "Testing module %s\n" modName
-      let max_len = maximum . map (length . fst) . concatMap snd $ test_suite
-      --
-      rs <- forM unit_tests $ \(testName, test_action) -> do
-              printf "  %s" $ take (max_len + 10) (testName ++ repeat '.')
-              test_action (max_len + 17)
-      --
-      putStrLn ""
-      return (modName, rs)
+testSuite :: [(ModuleName, UnitTest)] -> [IO TestResult]
+testSuite test_suite = concatMap modulePlan test_suite
+    where max_len = maximum . map (length . fst) . concatMap snd $ test_suite
+          modulePlan (m,ut) = mkTestPlan (max_len + 17) $ prependModName m ut
 
--- ---- What follows was "borrowed" from Test.QuickCheck
--- ---- and adapted to return the test result
+testModule :: UnitTest -> [IO TestResult]
+testModule unit_test = mkTestPlan (max_len + 17) unit_test
+    where max_len = maximum . map (length . fst) $ unit_test
 
-mycheck :: Testable a => Config -> a -> (Int -> IO TestResult)
-mycheck config a indent =
+stopOnError :: ([a] -> [IO TestResult]) -> [a] ->IO [TestResult]
+stopOnError f ts = sequenceUntil (not . (== OK)) $ f ts
+
+runCompletely :: ([a] -> [IO TestResult]) -> [a] -> IO [TestResult]
+runCompletely f ts = sequence $ f ts
+
+mkTestPlan :: Align -> UnitTest -> [IO TestResult]
+mkTestPlan max_len = map $ \(name, action) -> action name (max_len + 17)
+
+prependModName :: ModuleName -> UnitTest -> UnitTest
+prependModName _  []      = []
+prependModName m (x:xs) = addHdr x : xs
+    where addHdr (n,a) = (n,\n' i -> printf "\nTesting module %s\n" m >> a n' i)
+
+
+-- What follows was "borrowed" from Test.QuickCheck
+-- and adapted to return the test result and do some formatting
+
+mycheck :: Testable a => Config -> a -> TestCase
+mycheck config a testName align =
   do rnd <- newStdGen
-     tests config (evaluate a) rnd 0 0 indent []
+     printf "  %s" $ take (align + 10) (testName ++ repeat '.')
+     tests config (evaluate a) rnd 0 0 align []
 
 tests :: Config
       -> Gen Result
       -> StdGen
       -> Int
-      -> Int
+      -> Align
       -> Int
       -> [[String]]
       -> IO TestResult

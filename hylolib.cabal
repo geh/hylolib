@@ -16,6 +16,7 @@ Exposed-modules:     HyLo.Signature
                      HyLo.Model
                      HyLo.Model.Herbrand
                      HyLo.Model.PrettyPrint
+                     HyLo.Util
                      HyLo.Test
                      Data.EnumSet
                      Data.EnumMap
