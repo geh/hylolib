@@ -1,4 +1,4 @@
-module HyLo.Test ( ModuleName, TestName, TestResult(..), UnitTest,
+module HyLo.Test ( ModuleName, TestName, TestCase, TestResult(..), UnitTest,
                    runTest, runTestWith, Config(..), defaultConfig,
                    testSuite, testModule, stopOnError, runCompletely )
 
