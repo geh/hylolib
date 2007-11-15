@@ -6,7 +6,7 @@ import Text.PrettyPrint
 
 import Data.Foldable ( toList )
 
-import HyLo.Model     ( Model, worlds, valN, valP, succs, namesOf, propsOf )
+import HyLo.Model     ( Model, worlds, succs, namesOf, propsOf )
 import HyLo.Signature ( getSignature, relSymbols )
 
 toDot :: (Show w, Show n, Show p, Show r, Ord w) => Model w n p r -> String
