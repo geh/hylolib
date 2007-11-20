@@ -35,7 +35,8 @@ import Text.Read ( Read(..) )
 import Text.ParserCombinators.ReadPrec ( lift )
 import Text.ParserCombinators.ReadP ( string )
 
-import HyLo.Signature ( Signature, HasSignature(..), IsRelSym(invRel),
+import HyLo.Signature ( Signature,
+                        HasSignature(..), HasVariables, IsRelSym(invRel),
                         nomSymbols, propSymbols, relSymbols,
                         buildSignature, merge )
 
@@ -316,12 +317,14 @@ instance (Arbitrary v, Arbitrary w, Ord v) => Arbitrary (Valuation v w) where
     arbitrary = liftM2 Valuation arbitrary arbitrary
     coarbitrary (Valuation m w) = coarbitrary m . coarbitrary w
 
-valuationFor :: (Arbitrary v, Ord v, Arbitrary w)
-             => Model w n p r -> Gen (Valuation v w)
-valuationFor m = do def <- worldOf m
-                    vs  <- arbitrary
-                    vws <- mapM (\k -> (,) k `liftM` worldOf m) vs
-                    return $ Valuation (Map.fromList vws) def
+valuationFor :: (HasVariables a v, Arbitrary v, Ord v, Arbitrary w)
+             => Model w n p r
+             -> a
+             -> Gen (Valuation v w)
+valuationFor m _ = do def <- worldOf m
+                      vs  <- arbitrary
+                      vws <- mapM (\k -> (,) k `liftM` worldOf m) vs
+                      return $ Valuation (Map.fromList vws) def
 
 worldOf :: Model w n p r -> Gen w
 worldOf m = elements (Set.toList $ worlds m)
@@ -338,24 +341,24 @@ prop_read_equiv m = (read . show $ m) `equiv` m
 
 prop_lem ::  TestFormula -> Property
 prop_lem f = forAll (modelFor f) $ \m ->
-                 forAll (valuationFor m) $ \g ->
+                 forAll (valuationFor m f) $ \g ->
                      forAll (worldOf m) $ \w -> (m,g,w) |= f || (m,g,w) |= Neg f
 
 prop_neg :: TestModel ->  TestFormula -> Property
-prop_neg m f = forAll (valuationFor m) $ \g ->
+prop_neg m f = forAll (valuationFor m f) $ \g ->
                  forAll (worldOf m) $ \w -> (m,g,w) |/= f || (m,g,w) |/= Neg f
 
 prop_nnfPreservesSat :: TestFormula -> Property
 prop_nnfPreservesSat f =
   forAll (modelFor f) $ \m ->
-    forAll (valuationFor m) $ \g ->
+    forAll (valuationFor m f) $ \g ->
       forAll (worldOf m) $ \w ->
         (m,g,w) |= f == (m,g,w) |= F.nnf f
 
 prop_expandDoesNotChangePrev :: TestFormula -> TestSignature -> Property
 prop_expandDoesNotChangePrev f s =
     forAll (modelFor f) $ \m ->
-        forAll (valuationFor m) $ \g ->
+        forAll (valuationFor m f) $ \g ->
             forAll (worldOf m) $ \w ->
                 (m, g, w) |= f == (expand s m, g, w) |= f
 
@@ -411,7 +414,7 @@ prop_axPast r p = mp_valid $ (p :-->: (Box r $ Diam (inv r) p))
 
 mp_valid :: TestFormula -> Property
 mp_valid f = forAll (modelFor f) $ \m ->
-               forAll (valuationFor m) $ \g ->
+               forAll (valuationFor m f) $ \g ->
                  forAll (worldOf m) $ \w ->
                    (m,g,w) |= f
 

@@ -27,7 +27,7 @@ import Text.Show.Functions ()
 
 import Text.Read ( Read(..) )
 
-import HyLo.Signature ( HasSignature(..) )
+import HyLo.Signature ( HasSignature(..), HasVariables(..) )
 import HyLo.Signature.Simple ( PropSymbol, NomSymbol, RelSymbol, StateVar )
 
 import qualified HyLo.Formula as F
@@ -145,6 +145,9 @@ instance NNF (Formula n p r v f) n p r v where
 
 instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r v f) n p r where
     getSignature = getSignature . unNNF
+
+instance Ord v => HasVariables (Formula n p r v f) v where
+    getVariables = getVariables . unNNF
 
 class CaseAnalysis a b | b -> a, a -> b where
     doCase :: a -> b

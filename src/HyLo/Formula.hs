@@ -22,9 +22,11 @@ import Text.ParserCombinators.ReadP ( string, skipSpaces, )
 import Text.ParserCombinators.ReadPrec ( ReadPrec, (<++), choice,
                                          lift, prec, pfail, reset )
 
-import qualified Data.List as List(union, delete)
+import qualified Data.Set  as Set
+import qualified Data.List as List
 
-import HyLo.Signature ( HasSignature(..), emptySignature, merge,
+import HyLo.Signature ( HasSignature(..), HasVariables(..),
+                        emptySignature, merge,
                         addNomToSignature,
                         addPropToSignature,
                         addRelToSignature )
@@ -85,6 +87,12 @@ instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r v) n p r where
     getSignature (E f)          = getSignature f
     --
     getSignature (Down _ f)     = getSignature f
+
+instance Ord v => HasVariables (Formula n p r v) v where
+    getVariables (SVar x)   = Set.singleton x
+    getVariables (Atv  x f) = Set.insert x (getVariables f)
+    getVariables (Down x f) = Set.insert x (getVariables f)
+    getVariables f          = composeFold Set.empty Set.union getVariables f
 
 
 nnf :: Formula n p r v -> Formula n p r v
