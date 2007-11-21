@@ -150,11 +150,11 @@ instance (Show n, Show p, Show r, Show v) => Show (Formula n p r v) where
                                  showsPrec 3 r
     showsPrec p (l :-->: r)  = showParen (p > 0 && p /= 4) $
                                  showsPrec 5 l      .
-                                 showString " -> "  .
+                                 showString " --> "  .
                                  showsPrec 4 r
     showsPrec p (l :<-->: r) = showParen (p > 0 && p /= 6) $
                                  showsPrec 6 l      .
-                                 showString " <-> " .
+                                 showString " <--> " .
                                  showsPrec 6 r
     --
     showsPrec _ (Diam r f)   = showChar '<' . shows r . showChar '>' .
@@ -201,13 +201,13 @@ infixOps :: (Read n, Read p, Read r, Read v)
          => Formula n p r v
          -> ReadPrec (Formula n p r v)
 infixOps f = first [onPrec 4 $
-                      do token "^"  ; f' <- readPrec; infixOps (f  :&: f'),
+                      do token "^"   ; f' <- readPrec; infixOps (f  :&: f'),
                     onPrec 3 $
-                      do token "v"  ; f' <- readPrec; infixOps (f  :|: f'),
+                      do token "v"   ; f' <- readPrec; infixOps (f  :|: f'),
                     onPrec 2 $
-                      do token "->" ; f' <- readPrec; infixOps (f :-->:f'),
+                      do token "-->" ; f' <- readPrec; infixOps (f :-->:f'),
                     onPrec 1 $
-                      do token "<->"; f' <- readPrec; infixOps (f:<-->:f'),
+                      do token "<-->"; f' <- readPrec; infixOps (f:<-->:f'),
                     return f
                    ]
 

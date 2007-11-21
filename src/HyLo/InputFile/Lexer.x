@@ -1,7 +1,7 @@
 {
 {-# OPTIONS_GHC -w #-}
-module HyLo.Formula.Lexer (lexify, Token(..),
-                           FilePos, line, col)
+module HyLo.InputFile.Lexer (lexify, Token(..),
+                             FilePos, line, col)
 
 where
 
@@ -19,7 +19,8 @@ $digit = [0-9]                  -- digits
 $alpha = [a-zA-Z]               -- alphabetic characters
 $alphaNum = [$alpha$digit]
 
-@rel = [Rr]$digit+
+@int = \-?$digit+
+@rel = [Rr]@int
 
 hyloTokens :-
   $white+                   ;       -- strip whitspaces
@@ -31,19 +32,19 @@ hyloTokens :-
 
   true                      { discardValue TokenTrue  }
   false                     { discardValue TokenFalse }
-  [Pp]$digit+               { storeValue (TokenProp . prop  . tail) }
-  [Nn]$digit+               { storeValue (TokenNom  . nom   . tail) }
-  [Xx]$digit+               { storeValue (TokenVar  . var   . tail) }
+  [Pp]@int                  { storeValue (TokenProp . prop  . tail) }
+  [Nn]@int                  { storeValue (TokenNom  . nom   . tail) }
+  [Xx]@int                  { storeValue (TokenVar  . var   . tail) }
 
   \<$white*@rel?$white*\>   { storeValue (TokenDia . rel . dropEnds) }
   dia                       { discardValue (TokenDia defaultRel)     }
 
-  \<$white*@rel?i$white*\>  { storeValue (TokenDia . relI . init . dropEnds) }
+  \<$white*\-@rel?$white*\> { storeValue (TokenDia . relI . tail . dropEnds) }
 
   \[$white*@rel?$white*\]   { storeValue (TokenBox . rel . dropEnds) }
   box                       { discardValue (TokenBox defaultRel)     }
 
-  \[$white*@rel?i$white*\]  { storeValue (TokenBox . relI . init . dropEnds) }
+  \[$white*\-@rel?$white*\] { storeValue (TokenBox . relI . tail . dropEnds) }
 
   \:                        { discardValue TokenAt  }
   \@                        { discardValue TokenAt2 }
@@ -56,12 +57,14 @@ hyloTokens :-
   [v\|]                     { discardValue TokenOr   }
   [&\^]                     { discardValue TokenAnd  }
   [\!\-\~]                  { discardValue TokenNeg  }
-  "<->"                     { discardValue TokenDimp }
+  "<-->"                    { discardValue TokenDimp }
+  "-->"                     { discardValue TokenImp  }
   "->"                      { discardValue TokenImp  }
 
   "("                       { discardValue TokenOB }
   ")"                       { discardValue TokenCB }
 
+  \.                        { discardValue TokenDot }
   \;                        { discardValue TokenSC }
 
 {
@@ -74,7 +77,7 @@ data Token = TokenBegin           | TokenEnd
            | TokenImp             | TokenDimp
            | TokenUBox            | TokenUDia
            | TokenOB              | TokenCB
-           | TokenSC
+           | TokenDot             | TokenSC
   deriving (Eq, Show, Read)
 
 data FilePos = FP{line :: Int, col :: Int} deriving (Eq, Show)

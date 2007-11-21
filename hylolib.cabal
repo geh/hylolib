@@ -9,10 +9,9 @@ Build-Depends:       base, haskell98, mtl, QuickCheck
 Exposed-modules:     HyLo.Signature
                      HyLo.Signature.Simple
                      HyLo.Formula
-                     HyLo.Formula.Lexer
-                     HyLo.Formula.Parser
                      HyLo.Formula.NNF
                      HyLo.Formula.NNF.TypeLevel
+                     HyLo.InputFile
                      HyLo.Model
                      HyLo.Model.Herbrand
                      HyLo.Model.PrettyPrint
@@ -22,6 +21,8 @@ Exposed-modules:     HyLo.Signature
                      Data.EnumMap
                      Data.Map.Arbitrary
                      Data.Set.Arbitrary
+Other-modules:       HyLo.InputFile.Lexer
+                     HyLo.InputFile.Parser
 hs-source-dirs:      src
 ghc-options:         -Wall -O2
 ghc-prof-options:    -auto-all

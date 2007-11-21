@@ -19,11 +19,11 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307,
 USA.
 -}
 
-module HyLo.Formula.Parser ( parse )
+module HyLo.InputFile.Parser ( parse )
 
 where
 
-import HyLo.Formula.Lexer ( Token(..), FilePos, line, col )
+import HyLo.InputFile.Lexer ( Token(..), FilePos, line, col )
 
 import HyLo.Signature.Simple ( PropSymbol(..),
                                NomSymbol(..),
@@ -59,11 +59,13 @@ import HyLo.Formula ( Formula(..) )
              '('             { (TokenOB       , _) }
              ')'             { (TokenCB       , _) }
              ';'             { (TokenSC       , _) }
+             '.'             { (TokenDot      , _) }
 %right imp
 %right dimp
 %left or
 %left and
 %left box ubox dia udia neg
+%right down
 %right at
 
 %%
@@ -95,10 +97,11 @@ Formula :
 | Formula and Formula              { $1 :&: $3    }
 | Formula or Formula               { $1 :|: $3    }
 | nom at Formula                   { At   $1 $3   }
-| at2 nom Formula                  { At   $2 $3   }
+| at2 nom Formula %prec at         { At   $2 $3   }
 | var at Formula                   { Atv  $1 $3   }
-| at2 var Formula                  { Atv  $2 $3   }
+| at2 var Formula %prec at         { Atv  $2 $3   }
 | down '(' var  Formula ')'        { Down $3 $4   }
+| down var '.' Formula %prec down  { Down $2 $4   }
 | '(' Formula ')'                  { $2           }
 
 {
