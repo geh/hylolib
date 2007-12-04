@@ -8,6 +8,7 @@ import System.Exit   ( exitFailure )
 import HyLo.Test ( TestResult(OK), UnitTest, ModuleName,
                    stopOnError, testSuite )
 
+import qualified HyLo.Signature        ( unit_tests )
 import qualified HyLo.Signature.Simple ( unit_tests )
 import qualified HyLo.Formula          ( unit_tests )
 import qualified HyLo.Formula.NNF      ( unit_tests )
@@ -17,6 +18,7 @@ import qualified HyLo.Model.Herbrand   ( unit_tests )
 
 all_tests :: [(ModuleName, UnitTest)]
 all_tests = [
+    ("HyLo.Signature",        HyLo.Signature.unit_tests),
     ("HyLo.Signature.Simple", HyLo.Signature.Simple.unit_tests),
     ("HyLo.Formula",          HyLo.Formula.unit_tests),
     ("HyLo.Formula.NNF",      HyLo.Formula.NNF.unit_tests),

@@ -37,8 +37,7 @@ import Text.ParserCombinators.ReadP ( string )
 
 import HyLo.Signature ( Signature,
                         HasSignature(..), HasVariables, IsRelSym(invRel),
-                        nomSymbols, propSymbols, relSymbols,
-                        buildSignature, merge )
+                        nomSymbols, propSymbols, relSymbols, merge )
 
 import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol, StateVar, inv )
 
@@ -116,11 +115,7 @@ setSignature :: (Ord n, Ord p, Ord r)
              => Signature n p r
              -> Model w n p r
              -> Model w n p r
-setSignature s m = expand s m{sig = s'}
-  where s' = buildSignature (nomSymbols  s `Set.intersection` nomSymbols  sm)
-                            (propSymbols s `Set.intersection` propSymbols sm)
-                            (relSymbols  s `Set.intersection` relSymbols  sm)
-        sm = sig m
+setSignature s m = m{sig = s}
 
 removeWorld :: Ord w => w -> Model w n p r -> Model w n p r
 removeWorld = removeWorlds . Set.singleton

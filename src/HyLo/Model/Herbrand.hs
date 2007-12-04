@@ -26,8 +26,7 @@ import HyLo.Model ( Model, ModelsRel(..), Valuation, model, equiv )
 import qualified HyLo.Model as M
 
 import HyLo.Signature ( HasSignature(..), Signature, merge,
-                        nomSymbols, propSymbols, relSymbols,
-                        buildSignature )
+                        nomSymbols, delNomFromSig )
 import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol )
 
 data HerbrandModel n p r where
@@ -83,16 +82,13 @@ removeWorld :: (Ord n, Ord p, Ord r)
             => n
             -> HerbrandModel n p r
             -> HerbrandModel n p r
-removeWorld n (H ns ps rs s) = H ns' ps' rs' (Just s'')
+removeWorld n (H ns ps rs s) = H ns' ps' rs' (Just $ delNomFromSig n s')
   where (ns', nout) = Set.partition (not . hasNom n) ns
         (ps', pout) = Set.partition (not . hasNom n) ps
         (rs', rout) = Set.partition (not . hasNom n) rs
         s' = maybe id merge s $ setSig nout `merge`
                                 setSig pout `merge`
                                 setSig rout
-        s'' = buildSignature (Set.delete n $ nomSymbols s')
-                             (propSymbols s')
-                             (relSymbols  s')
 
 hasNom :: (Ord n, Ord p, Ord r) => n -> NNF.Formula n p r v f -> Bool
 hasNom n =  (n `Set.member`) . nomSymbols . getSignature
@@ -167,6 +163,7 @@ prop_expandAlmostCommutes :: TestHerbrandModel
                           -> Property
 prop_expandAlmostCommutes h s = Set.null (nomSymbols s) ==>
                   inducedModel (expand s h) `equiv` M.expand s (inducedModel h)
+
 
 prop_readShow :: TestHerbrandModel -> Bool
 prop_readShow h = inducedModel h `equiv` (inducedModel . read . show $ h)

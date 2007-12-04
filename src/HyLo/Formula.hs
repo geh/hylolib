@@ -27,9 +27,7 @@ import qualified Data.List as List
 
 import HyLo.Signature ( HasSignature(..), HasVariables(..),
                         emptySignature, merge,
-                        addNomToSignature,
-                        addPropToSignature,
-                        addRelToSignature )
+                        addNomToSig, addPropToSig, addRelToSig )
 
 import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol, StateVar )
 
@@ -66,8 +64,8 @@ instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r v) n p r where
     getSignature  Top           = emptySignature
     getSignature  Bot           = emptySignature
     --
-    getSignature (Prop p)       = addPropToSignature emptySignature p
-    getSignature (Nom  n)       = addNomToSignature  emptySignature n
+    getSignature (Prop p)       = addPropToSig p emptySignature
+    getSignature (Nom  n)       = addNomToSig  n emptySignature
     getSignature (SVar _)       = emptySignature
     --
     getSignature (Neg f)        = getSignature f
@@ -77,10 +75,10 @@ instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r v) n p r where
     getSignature (f1 :-->: f2)  = merge (getSignature f1) (getSignature f2)
     getSignature (f1 :<-->: f2) = merge (getSignature f1) (getSignature f2)
     --
-    getSignature (Diam r f)     = addRelToSignature (getSignature f) r
-    getSignature (Box r f)      = addRelToSignature (getSignature f) r
+    getSignature (Diam r f)     = addRelToSig r (getSignature f)
+    getSignature (Box r f)      = addRelToSig r (getSignature f)
     --
-    getSignature (At  n f)      = addNomToSignature (getSignature f) n
+    getSignature (At  n f)      = addNomToSig n (getSignature f)
     getSignature (Atv _ f)      = getSignature f
     --
     getSignature (A f)          = getSignature f
