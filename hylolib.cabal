@@ -1,11 +1,14 @@
 Name:                hylolib
-Version:             0.1
+Version:             1.0
 Description:         Tools for hybrid logics related programs
 License:             GPL
 License-file:        LICENSE
 Author:              Daniel Gorin
 Maintainer:          dgorin@dc.uba.ar
-Build-Depends:       base, haskell98, mtl, QuickCheck
+Build-Depends:       base > 1, base < 3,
+                     haskell98 >= 1, haskell98 < 2,
+                     mtl >= 1, mtl < 2,
+                     QuickCheck >= 1, QuickCheck < 2
 Exposed-modules:     HyLo.Signature
                      HyLo.Signature.Simple
                      HyLo.Formula
