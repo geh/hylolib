@@ -52,6 +52,9 @@ hyloTokens :-
   A                         { discardValue TokenUBox }
   E                         { discardValue TokenUDia }
 
+  D                         { discardValue TokenDDia }
+  B                         { discardValue TokenDBox }
+
   down                      { discardValue TokenDown }
 
   [v\|]                     { discardValue TokenOr   }
@@ -76,6 +79,7 @@ data Token = TokenBegin           | TokenEnd
            | TokenBox  RelSymbol  | TokenDia  RelSymbol
            | TokenImp             | TokenDimp
            | TokenUBox            | TokenUDia
+           | TokenDBox            | TokenDDia
            | TokenOB              | TokenCB
            | TokenDot             | TokenSC
   deriving (Eq, Show, Read)

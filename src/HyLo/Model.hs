@@ -185,6 +185,9 @@ instance (Ord w, Ord n, Ord p, Ord r, Ord v)
     (m,g,_) |= (E f)        = or  [(m,g,w') |= f | w' <- toList (worlds m)]
     (m,g,_) |= (A f)        = and [(m,g,w') |= f | w' <- toList (worlds m)]
     --
+    (m,g,w) |= (D f)        = or  [(m,g,w') |= f | w' <- toList (Set.delete w $ worlds m)]
+    (m,g,w) |= (B f)        = and [(m,g,w') |= f | w' <- toList (Set.delete w $ worlds m)]
+    --
     (m,g,w) |= (Down x f)   = (m,g ?? (x,w),w) |= f
 
 instance (Ord w, Ord n, Ord p, Ord r, Ord v)
@@ -388,6 +391,9 @@ prop_axKDown x p q = mp_valid $ (Down x $ p :-->: q) :-->:
 prop_axKA:: TestFormula -> TestFormula -> Property
 prop_axKA p q = mp_valid $ (A $ p :-->: q) :-->: (A p) :-->: (A q)
 
+prop_axKB:: TestFormula -> TestFormula -> Property
+prop_axKB p q = mp_valid $ (B $ p :-->: q) :-->: (B p) :-->: (B q)
+
 prop_axDualBoxDiam :: RelSymbol -> TestFormula -> Property
 prop_axDualBoxDiam r p = mp_valid $ (Box r p) :<-->: (Neg $ Diam r (Neg p))
 
@@ -403,6 +409,9 @@ prop_axSelfDualDown x p = mp_valid $ (Down x p) :<-->: (Neg $ Down x (Neg p))
 
 prop_axDualAE :: TestFormula -> Property
 prop_axDualAE p = mp_valid $ (A p) :<-->: (Neg $ E (Neg p))
+
+prop_axDualBD :: TestFormula -> Property
+prop_axDualBD p = mp_valid $ (B p) :<-->: (Neg $ D (Neg p))
 
 prop_axPast :: RelSymbol -> TestFormula -> Property
 prop_axPast r p = mp_valid $ (p :-->: (Box r $ Diam (inv r) p))
@@ -428,10 +437,12 @@ unit_tests = [
     ("axiom K@x",              runTest prop_axKAtv),
     ("axiom KDown",            runTest prop_axKDown),
     ("axiom KA",               runTest prop_axKA),
+    ("axiom KB",               runTest prop_axKB),
     ("axiom dual [] - <>",     runTest prop_axDualBoxDiam),
     ("axiom self-dual-@",      runTest prop_axSelfDualAt),
     ("axiom self-dual-@x",     runTest prop_axSelfDualAtv),
     ("axiom self-dual-down",   runTest prop_axSelfDualDown),
     ("axiom dual A - E",       runTest prop_axDualAE),
+    ("axiom dual B - D",       runTest prop_axDualBD),
     ("axiom past",             runTest prop_axPast)
   ]

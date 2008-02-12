@@ -53,6 +53,9 @@ data Formula n p r v = Top
                      | A (Formula n p r v)
                      | E (Formula n p r v)
                      --
+                     | D (Formula n p r v)
+                     | B (Formula n p r v)
+                     --
                      | Down v (Formula n p r v)
                        deriving(Eq, Ord)
 
@@ -83,6 +86,9 @@ instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r v) n p r where
     --
     getSignature (A f)          = getSignature f
     getSignature (E f)          = getSignature f
+    --
+    getSignature (D f)          = getSignature f
+    getSignature (B f)          = getSignature f
     --
     getSignature (Down _ f)     = getSignature f
 
@@ -126,6 +132,10 @@ nnf      (A f)           = A (nnf f)
 nnf (Neg (A f))          = E $ nnf (Neg f)
 nnf      (E f)           = E (nnf f)
 nnf (Neg (E f))          = A $ nnf (Neg f)
+nnf      (D f)           = D (nnf f)
+nnf (Neg (D f))          = B $ nnf (Neg f)
+nnf      (B f)           = B (nnf f)
+nnf (Neg (B f))          = D $ nnf (Neg f)
 nnf      (Down v f)      = Down v $ nnf f
 nnf (Neg (Down v f))     = Down v $ nnf (Neg f)
 
@@ -166,6 +176,9 @@ instance (Show n, Show p, Show r, Show v) => Show (Formula n p r v) where
     showsPrec _ (A f)        = showChar 'A' . showsPrec 1 f
     showsPrec _ (E f)        = showChar 'E' . showsPrec 1 f
     --
+    showsPrec _ (D f)        = showChar 'D' . showsPrec 1 f
+    showsPrec _ (B f)        = showChar 'B' . showsPrec 1 f
+    --
     showsPrec _ (Down x f)   = showString "down " . shows x . showString " . " .
                                  showsPrec 1 f
 
@@ -189,6 +202,8 @@ left = choice [
            prec 9 $ do token "["; r <- readPrec; token "]"; Box  r <$> readPrec,
            prec 9 $ do token "A"; A <$> readPrec,
            prec 9 $ do token "E"; E <$> readPrec,
+           prec 9 $ do token "D"; D <$> readPrec,
+           prec 9 $ do token "B"; B <$> readPrec,
            prec 9 $ do token "down"; x <- var; token "."; Down x <$> readPrec
           ]
     where prop = do p <- readPrec; blanks; return p
@@ -246,6 +261,8 @@ composeFold zero combine g = \e -> case e of
     Atv  _ f   -> g f
     A f        -> g f
     E f        -> g f
+    D f        -> g f
+    B f        -> g f
     Down _ f   -> g f
     _          -> zero
 
@@ -266,6 +283,8 @@ composeFoldM zero combine g = \e -> case e of
     Atv  _ f   -> g f
     A f        -> g f
     E f        -> g f
+    D f        -> g f
+    B f        -> g f
     Down _ f   -> g f
     _          -> zero
 
@@ -285,6 +304,8 @@ composeMap baseCase g = \e -> case e of
     Atv  x f   -> Atv x (g f)
     A f        -> A (g f)
     E f        -> E (g f)
+    D f        -> D (g f)
+    B f        -> B (g f)
     Down x f   -> Down x (g f)
     f          -> baseCase f
 
@@ -304,6 +325,8 @@ composeMapM baseCase g = \e -> case e of
     Atv  x f   -> Atv x  <$> (g f)
     A f        -> A <$> (g f)
     E f        -> E <$> (g f)
+    D f        -> D <$> (g f)
+    B f        -> B <$> (g f)
     Down x f   -> Down x <$> (g f)
     f          -> baseCase f
 
@@ -329,6 +352,8 @@ mapSig mn mp mr mv (At   i f) = At   (mn i) $ mapSig mn mp mr mv f
 mapSig mn mp mr mv (Atv  x f) = Atv  (mv x) $ mapSig mn mp mr mv f
 mapSig mn mp mr mv (A f)      = A $ mapSig mn mp mr mv f
 mapSig mn mp mr mv (E f)      = E $ mapSig mn mp mr mv f
+mapSig mn mp mr mv (D f)      = D $ mapSig mn mp mr mv f
+mapSig mn mp mr mv (B f)      = B $ mapSig mn mp mr mv f
 mapSig mn mp mr mv (Down  x f)= Down (mv x) $ mapSig mn mp mr mv f
 
 
@@ -373,7 +398,10 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v)
                            liftM2 Down     arbitrary (form $ n - 1),
                            --
                            A <$> (form $ n -1),
-                           E <$> (form $ n -1)]
+                           E <$> (form $ n -1),
+                           --
+                           D <$> (form $ n -1),
+                           B <$> (form $ n -1)]
 
     coarbitrary Top          = variant 0
     coarbitrary Bot          = variant 1
@@ -391,7 +419,9 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v)
     coarbitrary (Atv  x f)   = variant 13 . coarbitrary x . coarbitrary f
     coarbitrary (A f)        = variant 14 . coarbitrary f
     coarbitrary (E f)        = variant 15 . coarbitrary f
-    coarbitrary (Down x f)   = variant 16 . coarbitrary x . coarbitrary f
+    coarbitrary (D f)        = variant 16 . coarbitrary f
+    coarbitrary (B f)        = variant 17 . coarbitrary f
+    coarbitrary (Down x f)   = variant 18 . coarbitrary x . coarbitrary f
 
 metap_read_Formula :: (Show n, Read n, Eq n,
                        Show p, Read p, Eq p,

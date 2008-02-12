@@ -595,6 +595,8 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v, Eq v)
 removeUniversals :: F.Formula n p r v -> F.Formula n p r v
 removeUniversals (F.A f) = removeUniversals f
 removeUniversals (F.E f) = removeUniversals f
+removeUniversals (F.D f) = removeUniversals f
+removeUniversals (F.B f) = removeUniversals f
 removeUniversals f       = F.composeMap id removeUniversals f
 
 instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v)
