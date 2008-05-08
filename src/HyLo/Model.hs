@@ -130,7 +130,7 @@ removeWorlds ws m = m'
                  valN   = \n -> let w = valN m n
                                 in if w `Set.member` ws
                                      then maybe (error "valN remove empty")
-                                                snd
+                                                fst
                                                 (Set.minView $ worlds m')
                                      else w,
                  sig    = sig m}
