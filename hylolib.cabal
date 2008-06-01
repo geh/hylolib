@@ -38,3 +38,6 @@ Executable:          mcheck
 Main-is:             mcheck.hs
 hs-source-dirs:      src
 ghc-options:         -O2 -Wall
+Other-modules:       HyLo.InputFile.Lexer
+                     HyLo.InputFile.Parser
+
