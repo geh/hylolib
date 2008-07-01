@@ -9,8 +9,7 @@ module HyLo.Formula.NNF(
     HasLabel(..), ModalOp(..), boundVar,
     Flatten(..), OnSubf(..),
     InstanceFreeVar(..), mapSig, replaceNom,
-    AtFormulaCases(..), defaultIs,
-    CaseAnalysis(..),
+    showDebug,
     Formula(..),
     opaque, nnfAtFormula,
     --
@@ -27,7 +26,7 @@ import Text.Show.Functions ()
 
 import Text.Read ( Read(..) )
 
-import HyLo.Signature ( HasSignature(..), HasVariables(..) )
+import HyLo.Signature        ( HasSignature(..), HasVariables(..) )
 import HyLo.Signature.Simple ( PropSymbol, NomSymbol, RelSymbol, StateVar )
 
 import qualified HyLo.Formula as F
@@ -70,6 +69,26 @@ instance (Ord n, Ord p, Ord r, Ord v) => Ord (Formula n p r v f) where
 
 instance (Show n, Show p, Show r, Show v) => Show (Formula n p r v f) where
     show = show . unNNF
+
+instance Specializable (Formula n p r v) where
+  specialize f@(At _  Top)                = AtTop     f
+  specialize f@(At _ (Prop _))            = AtProp    f
+  specialize f@(At _ (Nom _))             = AtNom     f
+  --
+  specialize f@(At _  NegTop)             = AtNegTop  f
+  specialize f@(At _ (NegProp _))         = AtNegProp f
+  specialize f@(At _ (NegNom _))          = AtNegNom  f
+  --
+  specialize f@(At _ (Disj _))            = AtDisj    f
+  specialize f@(At _ (Conj _))            = AtConj    f
+  --
+  specialize f@(At _ (Diam _ (Nom _)))    = AtDiamNom f
+  specialize   (At i (Diam r (Opaque f))) = specialize (At i (Diam r f))
+  specialize f@(At _ (Box _ (Opaque _)))  = AtBoxF    f
+  --
+  specialize f@(At _ (Down _ (Opaque _))) = AtDownF   f
+  --
+  specialize   (At i (Opaque f))          = specialize (At i f)
 
 data P = P deriving (Show, Read)
 data N = N deriving (Show, Read)
@@ -148,72 +167,6 @@ instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r v f) n p r where
 
 instance Ord v => HasVariables (Formula n p r v f) v where
     getVariables = getVariables . unNNF
-
-class CaseAnalysis a b | b -> a, a -> b where
-    doCase :: a -> b
-
-
-data AtFormulaCases f r = Cases{
-    atTop     ::            f (At Nom Top)        -> r,
-    atProp    ::            f (At Nom Prop)       -> r,
-    atNom     ::            f (At Nom Nom)        -> r,
-    --
-    atNegTop  ::            f (At Nom (Neg Top))  -> r,
-    atNegProp ::            f (At Nom (Neg Prop)) -> r,
-    atNegNom  ::            f (At Nom (Neg Nom))  -> r,
-    --
-    atConj    ::            f (At Nom Conj)       -> r,
-    atDisj    ::            f (At Nom Disj)       -> r,
-    --
-    atDiamNom ::            f (At Nom (Diam Nom)) -> r,
-    atDiamF   :: forall a . f (At Nom (Diam a))   -> r,
-    atBoxF    :: forall a . f (At Nom (Box a))    -> r,
-    --
-    atDownF   :: forall a . f (At Nom (Down a))   -> r
-}
-
-
-defaultIs :: (forall a . f (At Nom a) -> r) -> AtFormulaCases f r
-defaultIs f = Cases f f f  f f f  f f  f f f  f
-
-instance Functor (AtFormulaCases f) where
-    fmap f cases = Cases{atTop     = f . atTop     cases,
-                         atProp    = f . atProp    cases,
-                         atNom     = f . atNom     cases,
-                         --
-                         atNegTop  = f . atNegTop  cases,
-                         atNegProp = f . atNegProp cases,
-                         atNegNom  = f . atNegNom  cases,
-                         --
-                         atConj    = f . atConj    cases,
-                         atDisj    = f . atDisj    cases,
-                         --
-                         atDiamNom = f . atDiamNom cases,
-                         atDiamF   = f . atDiamF   cases,
-                         atBoxF    = f . atBoxF    cases,
-                         --
-                         atDownF   = f . atDownF   cases
-                        }
-
-instance CaseAnalysis (Formula n p r v (At Nom f))
-                      (AtFormulaCases (Formula n p r v) a -> a) where
-    doCase f@(At _ Top)                 = flip atTop     f
-    doCase f@(At _ (Prop _))            = flip atProp    f
-    doCase f@(At _ (Nom  _))            = flip atNom     f
-    doCase f@(At _ (NegTop))            = flip atNegTop  f
-    doCase f@(At _ (NegProp _))         = flip atNegProp f
-    doCase f@(At _ (NegNom _))          = flip atNegNom  f
-    doCase f@(At _ (Conj _))            = flip atConj    f
-    doCase f@(At _ (Disj _))            = flip atDisj    f
-    doCase f@(At _ (Diam _ (Nom _)))    = flip atDiamNom f
-    doCase   (At i (Diam r (Opaque f))) = doCase (At i $ Diam r f)
-    doCase f@(At _ (Diam _ _))          = flip atDiamF   f
-    doCase f@(At _ (Box _ _))           = flip atBoxF    f
-    doCase f@(At _ (Down _ _))          = flip atDownF   f
-    doCase   (At _ f@(At _ _))          = doCase f
-    doCase   (At i (Opaque f))          = doCase (At i f)
-    doCase f                            = error $ "doCase: Invalid case: " ++
-                                                   showDebug f
 
 
 opaque :: Formula n p r v f -> Formula n p r v Opaque
@@ -733,10 +686,16 @@ prop_replaceNom :: NomSymbol -> NomSymbol -> TestFormula (At Nom Opaque) -> Bool
 prop_replaceNom i j f = replaceNom i j f == mapSig (repl i j) id id id f
     where repl a b c = if c == a then b else c
 
+prop_spec_rel_opaque :: TestFormula (At Nom (Diam Nom)) -> Bool
+prop_spec_rel_opaque f = case specialize (onSubf (onSubf opaque) f) of
+                             AtDiamNom f' -> f == f'
+                             _            -> False
+
 unit_tests :: UnitTest
 unit_tests = [
     ("read/show - F Opaque",          runTest prop_read_Opaque),
     ("read/show - F (At Nom Opaque)", runTest prop_read_AtNomOpaque),
     ("mapSig works",                  runTest prop_mapSig),
-    ("replaceNom/mapSig",             runTest prop_replaceNom)
+    ("replaceNom/mapSig",             runTest prop_replaceNom),
+    ("specialize - Rel Opaque",       runTest prop_spec_rel_opaque)
   ]

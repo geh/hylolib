@@ -40,3 +40,24 @@ instance Replace a b (Diam a) (Diam b)
 instance Replace a b (Box  a) (Box  b)
 instance Replace a b (At s a) (At s b)
 instance Replace a b (Down a) (Down b)
+
+
+data Spec a = AtTop     (a (At Nom Top))
+            | AtProp    (a (At Nom Prop))
+            | AtNom     (a (At Nom Nom))
+            --
+            | AtNegTop  (a (At Nom (Neg Top)))
+            | AtNegProp (a (At Nom (Neg Prop)))
+            | AtNegNom  (a (At Nom (Neg Nom)))
+            --
+            | AtConj    (a (At Nom Conj))
+            | AtDisj    (a (At Nom Disj))
+            --
+            | AtDiamNom (a (At Nom (Diam Nom)))
+            | AtDiamF   (a (At Nom (Diam Opaque)))
+            | AtBoxF    (a (At Nom (Box Opaque)))
+            --
+            | AtDownF   (a (At Nom (Down Opaque)))
+
+class Specializable a where
+  specialize:: a (At Nom t) -> Spec a
