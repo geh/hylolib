@@ -13,6 +13,8 @@ module HyLo.Formula.NNF(
     Formula(..),
     opaque, nnfAtFormula,
     --
+    specialize,
+    --
     metap_read_Opaque, metap_read_AtNomOpaque,
     unit_tests )
 
@@ -84,9 +86,10 @@ instance Specializable (Formula n p r v) where
   --
   specialize f@(At _ (Diam _ (Nom _)))    = AtDiamNom f
   specialize   (At i (Diam r (Opaque f))) = specialize (At i (Diam r f))
-  specialize f@(At _ (Box _ (Opaque _)))  = AtBoxF    f
+  specialize   (At i (Diam r f))          = AtDiamF    (At i (Diam r (Opaque f)))
+  specialize   (At i (Box r f))           = AtBoxF     (At i (Box r (opaque f)))
   --
-  specialize f@(At _ (Down _ (Opaque _))) = AtDownF   f
+  specialize   (At i (Down v f))          = AtDownF    (At i (Down v (opaque f)))
   --
   specialize   (At i (Opaque f))          = specialize (At i f)
 
