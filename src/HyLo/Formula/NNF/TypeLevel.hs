@@ -61,3 +61,22 @@ data Spec a = AtTop     (a (At Nom Top))
 
 class Specializable a where
   specialize:: a (At Nom t) -> Spec a
+
+-- Dani: por que no anda??
+instance Show (Spec a) where
+    show AtTop{}     = "AtTop"
+    show AtProp{}    = "AtProp"
+    show AtNom{}     = "AtNom"
+    --
+    show AtNegTop{}  = "AtNegTop"
+    show AtNegProp{} = "AtNegProp"
+    show AtNegNom{}  = "AtNegNom"
+    --
+    show AtConj{}    = "AtConj"
+    show AtDisj{}    = "AtDisj"
+    --
+    show AtDiamNom{} = "AtDiamNom"
+    show AtDiamF{}   = "AtDiamF"
+    show AtBoxF{}    = "AtBoxF"
+    --
+    show AtDownF{}   = "AtDownF"

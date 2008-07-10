@@ -46,6 +46,7 @@ data Formula n p r v f where
     Nom     :: n -> Formula n p r v Nom
     Prop    :: p -> Formula n p r v Prop
     SVar    :: v -> Formula n p r v SVar
+    --
     NegNom  :: n -> Formula n p r v (Neg Nom)
     NegProp :: p -> Formula n p r v (Neg Prop)
     NegSVar :: v -> Formula n p r v (Neg SVar)
@@ -92,6 +93,9 @@ instance Specializable (Formula n p r v) where
   specialize   (At i (Down v f))          = AtDownF    (At i (Down v (opaque f)))
   --
   specialize   (At i (Opaque f))          = specialize (At i f)
+  -- specialize   (At _ f@(At _ _))          = specialize f
+  specialize f                            = error $ "NNF.specialize: " ++ showDebug f
+
 
 data P = P deriving (Show, Read)
 data N = N deriving (Show, Read)

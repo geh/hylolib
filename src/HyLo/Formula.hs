@@ -124,6 +124,18 @@ nnf      (Diam r f)      = Diam r $ nnf f
 nnf (Neg (Diam r f))     = Box  r $ nnf (Neg f)
 nnf      (Box r f)       = Box  r $ nnf f
 nnf (Neg (Box r f))      = Diam r $ nnf (Neg f)
+--
+--
+nnf      (At _ f@At{})    = nnf f
+nnf (Neg (At _ f@At{}))   = nnf (Neg f)
+nnf      (At _ f@Atv{})   = nnf f
+nnf (Neg (At _ f@Atv{}))  = nnf (Neg f)
+nnf      (Atv _ f@At{})   = nnf f
+nnf (Neg (Atv _ f@At{}))  = nnf (Neg f)
+nnf      (Atv _ f@Atv{})  = nnf f
+nnf (Neg (Atv _ f@Atv{})) = nnf (Neg f)
+--
+--
 nnf      (At n f)        = At n $ nnf f
 nnf (Neg (At n f))       = At n $ nnf (Neg f)
 nnf      (Atv v f)       = Atv v $ nnf f
