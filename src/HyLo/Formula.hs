@@ -112,27 +112,27 @@ nnf f@(Neg Nom{})        = f
 nnf f@(Neg SVar{})       = f
 --
 nnf   (Neg (Neg f))      = nnf f
-nnf      (f1 :&: f2)     = (nnf       f1)  :&: (nnf       f2)
-nnf (Neg (f1 :&: f2))    = (nnf $ Neg f1)  :|: (nnf $ Neg f2)
-nnf      (f1 :|: f2)     = (nnf       f1)  :|: (nnf       f2)
-nnf (Neg (f1 :|: f2))    = (nnf $ Neg f1)  :&: (nnf $ Neg f2)
-nnf      (f1 :-->: f2)   = (nnf $ Neg f1)  :|: (nnf       f2)
-nnf (Neg (f1 :-->: f2))  = (nnf       f1)  :&: (nnf $ Neg f2)
-nnf      (f1 :<-->: f2)  = (nnf $      f1 :-->: f2) :&:(nnf $    f2 :-->: f1)
-nnf (Neg (f1 :<-->: f2)) = (nnf $ Neg (f1 :-->: f2)):|:(nnf $ Neg (f2 :-->: f1))
-nnf      (Diam r f)      = Diam r $ nnf f
+nnf      (f1 :&: f2)     = (nnf       f1)           :&: (nnf        f2)
+nnf (Neg (f1 :&: f2))    = (nnf $ Neg f1)           :|: (nnf $ Neg  f2)
+nnf      (f1 :|: f2)     = (nnf       f1)           :|: (nnf        f2)
+nnf (Neg (f1 :|: f2))    = (nnf $ Neg f1)           :&: (nnf $ Neg  f2)
+nnf      (f1 :-->: f2)   = (nnf $ Neg f1)           :|: (nnf        f2)
+nnf (Neg (f1 :-->: f2))  = (nnf       f1)           :&: (nnf $ Neg  f2)
+nnf      (f1 :<-->: f2)  = (nnf $      f1 :-->: f2) :&: (nnf $      f2 :-->: f1)
+nnf (Neg (f1 :<-->: f2)) = (nnf $ Neg (f1 :-->: f2)):|: (nnf $ Neg (f2 :-->: f1))
+nnf      (Diam r f)      = Diam r $ nnf      f
 nnf (Neg (Diam r f))     = Box  r $ nnf (Neg f)
-nnf      (Box r f)       = Box  r $ nnf f
+nnf      (Box r f)       = Box  r $ nnf      f
 nnf (Neg (Box r f))      = Diam r $ nnf (Neg f)
 --
 --
-nnf      (At _ f@At{})    = nnf f
+nnf      (At _ f@At{})    = nnf      f
 nnf (Neg (At _ f@At{}))   = nnf (Neg f)
-nnf      (At _ f@Atv{})   = nnf f
+nnf      (At _ f@Atv{})   = nnf      f
 nnf (Neg (At _ f@Atv{}))  = nnf (Neg f)
-nnf      (Atv _ f@At{})   = nnf f
+nnf      (Atv _ f@At{})   = nnf      f
 nnf (Neg (Atv _ f@At{}))  = nnf (Neg f)
-nnf      (Atv _ f@Atv{})  = nnf f
+nnf      (Atv _ f@Atv{})  = nnf      f
 nnf (Neg (Atv _ f@Atv{})) = nnf (Neg f)
 --
 --

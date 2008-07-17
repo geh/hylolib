@@ -93,7 +93,7 @@ instance Specializable (Formula n p r v) where
   specialize   (At i (Down v f))          = AtDownF    (At i (Down v (opaque f)))
   --
   specialize   (At i (Opaque f))          = specialize (At i f)
-  -- specialize   (At _ f@(At _ _))          = specialize f
+  specialize   (At _ f@(At _ _))          = specialize f
   specialize f                            = error $ "NNF.specialize: " ++ showDebug f
 
 
