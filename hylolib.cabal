@@ -1,10 +1,11 @@
 Name:                hylolib
-Version:             1.1-devel-ghc608
+Version:             1.2
 Description:         Tools for hybrid logics related programs
 License:             GPL
 License-file:        LICENSE
 Author:              Daniel Gorin
 Maintainer:          dgorin@dc.uba.ar
+Build-Type:          Simple
 Build-Depends:       base >= 3, base < 4,
                      haskell98 >= 1, haskell98 < 2,
                      containers < 1,
