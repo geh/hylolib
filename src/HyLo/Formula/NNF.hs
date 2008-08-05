@@ -13,8 +13,6 @@ module HyLo.Formula.NNF(
     Formula(..),
     opaque, nnfAtFormula,
     --
-    specialize,
-    --
     metap_read_Opaque, metap_read_AtNomOpaque,
     unit_tests )
 
