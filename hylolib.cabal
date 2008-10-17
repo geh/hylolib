@@ -18,6 +18,7 @@ Build-Depends:       base >= 3, base < 4,
 Exposed-modules:     HyLo.Signature
                      HyLo.Signature.Simple
                      HyLo.Formula
+                     HyLo.Formula.Rewrite
                      HyLo.Formula.NNF
                      HyLo.Formula.NNF.TypeLevel
                      HyLo.InputFile
