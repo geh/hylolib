@@ -19,7 +19,7 @@ import Text.Read ( Read(..) )
 import Text.ParserCombinators.ReadPrec( get, (<++) )
 
 
-newtype PropSymbol = PropSymbol Int deriving(Eq, Ord, Arbitrary)
+newtype PropSymbol = PropSymbol Int deriving(Eq, Ord, Enum, Arbitrary)
 
 instance Show PropSymbol where
     showsPrec _ (PropSymbol i) = ('P':) . shows i
@@ -28,7 +28,7 @@ instance Read PropSymbol where
     readPrec = do 'P' <- get; PropSymbol `liftM` readPrec
 
 
-newtype NomSymbol  = NomSymbol  Int deriving(Eq, Ord, Arbitrary)
+newtype NomSymbol  = NomSymbol  Int deriving(Eq, Ord, Enum, Arbitrary)
 
 instance Show NomSymbol where
     showsPrec _ (NomSymbol i) = ('N':) . shows i
@@ -37,7 +37,7 @@ instance Read NomSymbol where
     readPrec = do 'N' <- get; NomSymbol `liftM` readPrec
 
 
-newtype StateVar   = StateVar   Int deriving(Eq, Ord, Arbitrary)
+newtype StateVar   = StateVar   Int deriving(Eq, Ord, Enum, Arbitrary)
 
 instance Show StateVar where
     showsPrec _ (StateVar i) = ('X':) . shows i
