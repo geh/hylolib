@@ -1,4 +1,4 @@
-module HyLo.InputFile ( parse, write, unit_tests )
+module HyLo.InputFile ( InputFile, parse, write, unit_tests )
 
 where
 
