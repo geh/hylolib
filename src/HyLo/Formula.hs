@@ -25,6 +25,8 @@ import Text.ParserCombinators.ReadPrec ( ReadPrec, (<++), choice,
 import qualified Data.Set  as Set
 import qualified Data.List as List
 
+import Data.Generics.PlateDirect
+
 import HyLo.Signature ( HasSignature(..), HasVariables(..),
                         emptySignature, merge,
                         addNomToSig, addPropToSig, addRelToSig )
@@ -62,6 +64,35 @@ data Formula n p r v = Top
 infixl 9 :&:, :|:
 infix  8 :<-->:
 infixr 8 :-->:
+
+instance Uniplate (Formula n p r v) where
+    uniplate  Top           = plate Top
+    uniplate  Bot           = plate Bot
+    --
+    uniplate (Prop p)       = plate Prop |- p
+    uniplate (Nom  n)       = plate Nom  |- n
+    uniplate (SVar s)       = plate SVar |- s
+    --
+    uniplate (Neg f)        = plate Neg |* f
+    --
+    uniplate (f1 :&: f2)    = plate (:&:)    |* f1 |* f2
+    uniplate (f1 :|: f2)    = plate (:|:)    |* f1 |* f2
+    uniplate (f1 :-->: f2)  = plate (:-->:)  |* f1 |* f2
+    uniplate (f1 :<-->: f2) = plate (:<-->:) |* f1 |* f2
+    --
+    uniplate (Diam r f)     = plate Diam |- r |* f
+    uniplate (Box r f)      = plate Box  |- r |* f
+    --
+    uniplate (At  n f)      = plate At  |- n |* f
+    uniplate (Atv x f)      = plate Atv |- x |* f
+    --
+    uniplate (A f)          = plate A |* f
+    uniplate (E f)          = plate E |* f
+    --
+    uniplate (D f)          = plate D |* f
+    uniplate (B f)          = plate B |* f
+    --
+    uniplate (Down x f)     = plate Down |- x |* f
 
 instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r v) n p r where
     getSignature  Top           = emptySignature
@@ -474,9 +505,20 @@ prop_composeFoldMIdent z c g f = composeFold z c g f ==
 prop_mapSigId :: TestFormula -> Bool
 prop_mapSigId f = mapSig id id id id f == f
 
+prop_uniplateId :: TestFormula -> Bool
+prop_uniplateId f = f == (uncurry (flip ($)) . uniplateList) f
+
+prop_uniplateRepl :: TestFormula -> TestFormula -> Bool
+prop_uniplateRepl f g' =
+    case uniplateList f of
+        ([],  repl) -> (repl [] == f)
+        (g:gs,repl) -> (repl (g':gs) == f) == (g == g')
+
 unit_tests :: UnitTest
 unit_tests = [("read/show",             runTest prop_read),
               ("composeMap id",         runTest prop_composeMapId),
               ("composeMapM Identity",  runTest prop_composeMapMIdent),
               ("composeFoldM Identity", runTest prop_composeFoldMIdent),
-              ("mapSigId id",           runTest prop_mapSigId)]
+              ("mapSigId id",           runTest prop_mapSigId),
+              ("uniplate id",           runTest prop_uniplateId),
+              ("uniplate replacement",  runTest prop_uniplateRepl)]
