@@ -31,6 +31,8 @@ instance Read prop => Read (Rewr prop) where
 
 type Rewriter p a = State [Rewr p] a
 type RewrFormula n p r v = Formula n (Rewr p) r v
+type RewriteRule n p r v = RewrFormula n p r v
+                        -> Rewriter p (Maybe (RewrFormula n p r v))
 
 toRewrFormula :: Formula n p r v -> RewrFormula n p r v
 toRewrFormula = mapSig id Orig id id
@@ -46,45 +48,85 @@ rewriteAll f = evalState (mapM (doRewrite . toRewrFormula . nnf) f) new_props
 
 -- the formula must be in NNF!
 doRewrite :: RewrFormula n p r v -> Rewriter p (RewrFormula n p r v)
-doRewrite = rewriteM rewr
-    where rewr (Box  r (f :&: g)) = yield (Box  r f :&: Box  r g)
-          rewr (Diam r (f :|: g)) = yield (Diam r f :|: Diam r g)
+doRewrite = rewriteM $ inOrder [flatten,
+                                bubble,
+                                distributeMods,
+                                removeAtsFromMods,
+                                removeDisCon, removeDiaConDis]
+
+freshProp :: Rewriter p (RewrFormula n p r v)
+freshProp = do (p:ps) <- get; put ps; return (Prop p)
+
+flatten, distributeMods, bubble, removeAtsFromMods :: RewriteRule n p r v
+removeDisCon, removeDiaConDis :: RewriteRule n p r v
+
+
+flatten ((f :&: g) :&: h)  = yield (f :&: (g :&: h))
+flatten ((f :|: g) :|: h)  = yield (f :|: (g :|: h))
+flatten _                  = no_match
+
+
+distributeMods (At   i (f :|: g)) = yield $ (At i f) :|: (At i g)
+distributeMods (At   i (f :&: g)) = yield $ (At i f) :&: (At i g)
+distributeMods (Box  r (f :&: g)) = yield (Box  r f :&: Box  r g)
+distributeMods (Diam r (f :|: g)) = yield (Diam r f :|: Diam r g)
+distributeMods _                  = no_match
+
+bubble (f :&:  at_f@At{})        | not (isAtF f) = yield (at_f :&: f)
+bubble (f :|:  at_f@At{})        | not (isAtF f) = yield (at_f :|: f)
+bubble (f :&: (at_f@At{} :&: g)) | not (isAtF f) = yield (at_f :&: (f :&: g))
+bubble (f :|: (at_f@At{} :|: g)) | not (isAtF f) = yield (at_f :|: (f :|: g))
+bubble (Diam r d@(f:&:_))        | may_bub_dis f = do b <- bubble_dis d
+                                                      return $ (Diam r) `fmap` b
+    where bubble_dis (g :&: h)| isDis h   = yield (h :|: g)
+                              | otherwise = do h' <- bubble_dis h
+                                               return $ (g :&:) `fmap` h'
+          bubble_dis _                     = no_match
           --
-          rewr (Box  r at_f@At{}) = yield (at_f :|: Box  r Bot)
-          rewr (Diam r at_f@At{}) = yield (at_f :&: Diam r Top)
+          isDis (_ :|: _) = True
+          isDis _         = False
           --
-          rewr (Box  r (at_f@At{} :|: g)) = yield (at_f :|: Box  r g)
-          rewr (Box  r (g :|: at_f@At{})) = yield (at_f :|: Box  r g)
-          --
-          rewr (Diam r (at_f@At{} :&: g)) = yield (at_f :&: Diam r g)
-          rewr (Diam r (g :&: at_f@At{})) = yield (at_f :&: Diam r g)
-          --
-          rewr ((f :&: g) :|: h) = do p <- fresh_prop
+          may_bub_dis At{}      = False
+          may_bub_dis (_ :|: _) = False
+          may_bub_dis _         = True
+
+bubble _ = no_match
+
+removeAtsFromMods (At   _  at_f@At{})        = yield at_f
+removeAtsFromMods (Box  r  at_f@At{})        = yield (at_f :|: Box  r Bot)
+removeAtsFromMods (Diam r  at_f@At{})        = yield (at_f :&: Diam r Top)
+removeAtsFromMods (Box  r (at_f@At{} :|: g)) = yield (at_f :|: Box  r g)
+removeAtsFromMods (Diam r (at_f@At{} :&: g)) = yield (at_f :&: Diam r g)
+removeAtsFromMods _                          = no_match
+
+removeDisCon (h :|: (f :&: g))   = do p <- freshProp
                                       yield ( (h :|:      p) :&:
                                               (f :|: (Neg p)) :&:
                                               (g :|: (Neg p)) ) 
-          rewr (h :|: (f :&: g)) = do p <- fresh_prop
-                                      yield ( (h :|:      p) :&:
-                                              (f :|: (Neg p)) :&:
-                                              (g :|: (Neg p)) ) 
-          --
-          rewr (Diam r (disj@(_ :|: _) :&: h)) = do p <- fresh_prop
+removeDisCon (c@(_ :&: _) :|: h) = removeDisCon (h :|: c)
+removeDisCon _                   = no_match
+
+removeDiaConDis (Diam r (dis@(_ :|: _) :&: h)) = do p <- freshProp
                                                     yield (
                                                        (Diam r p)            :&:
                                                        (Box r $ h :|: Neg p) :&:
-                                                       (Box r $ disj :|: h) )
-          rewr (Diam r (h :&: disj@(_ :|: _))) = do p <- fresh_prop
-                                                    yield (
-                                                       (Diam r p)            :&:
-                                                       (Box r $ h :|: Neg p) :&:
-                                                       (Box r $ disj :|: h) )
-          --
-          rewr (At i (f :|: g))  = yield (At i f :&: At i g)
-          rewr (At i (f :&: g))  = yield (At i f :|: At i g)
-          rewr _                 = return Nothing
-          --
-          yield      = return . Just
-          fresh_prop = do (p:ps) <- get; put ps; return (Prop p)
+                                                       (Box r $ dis :|: h) )
+removeDiaConDis (Diam r (h :&: d@(_ :|: _))) = removeDiaConDis (Diam r (d:&:h))
+removeDiaConDis _                              = no_match
+
+isAtF :: Formula n p r v -> Bool
+isAtF At{} = True
+isAtF _    = False
+
+yield :: RewriteRule n p r v
+yield = return . Just
+
+no_match :: Rewriter p (Maybe (RewrFormula n p r v))
+no_match = return Nothing
+
+inOrder :: [RewriteRule n p r v] -> RewriteRule n p r v
+inOrder rules = \a -> fmap msum . sequence $ map ($ a) rules
+
 
 -- QuickCheck stuff
 
