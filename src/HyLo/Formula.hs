@@ -3,7 +3,7 @@ module HyLo.Formula(Formula(..), nnf,
                     composeFold, composeFoldM, composeMap, composeMapM,
                     mapSig, freeVars,
                     --
-                    metap_read_Formula, unit_tests)
+                    TestFormula, metap_read_Formula, unit_tests)
 
 where
 
