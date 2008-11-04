@@ -6,7 +6,7 @@ module HyLo.Model ( Model, worlds, succs, valP, valN,
                     Valuation, newVal, (!!), (??),
                     ModelsRel(..), (|/=),
                     --
-                    modelFor, valuationFor, worldOf,
+                    modelFor, valuationFor, worldOf, iff,
                     unit_tests
 )
 
@@ -147,6 +147,7 @@ newVal = Valuation Map.empty
 (??) :: Ord v => Valuation v w -> (v, w) -> Valuation v w
 (Valuation v def) ?? (x,a) = Valuation (Map.insert x a v) def
 
+infix 9 |=, |/=
 
 class ModelsRel m f n p r v | m -> n, m -> p, m -> r, m -> v,
                               f -> n, f -> p, f -> r, f -> v where
@@ -290,6 +291,10 @@ instance (Ord w, Ord n, Ord p, Ord r,
                                     coarbitrary p .
                                     coarbitrary n .
                                     coarbitrary s
+
+infix 1 `iff`
+iff :: Bool -> Bool -> Bool
+iff = (==)
 
 modelFor :: (Ord n, IsRelSym r, Ord p, HasSignature x n p r)
          => x

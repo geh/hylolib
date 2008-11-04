@@ -61,9 +61,9 @@ data Formula n p r v = Top
                      | Down v (Formula n p r v)
                        deriving(Eq, Ord)
 
-infixl 9 :&:, :|:
-infix  8 :<-->:
-infixr 8 :-->:
+infixl 8 :&:, :|:
+infix  7 :<-->:
+infixr 7 :-->:
 
 instance Uniplate (Formula n p r v) where
     uniplate  Top           = plate Top
