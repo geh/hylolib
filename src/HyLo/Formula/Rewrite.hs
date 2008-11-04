@@ -11,11 +11,13 @@ import qualified Text.ParserCombinators.ReadPrec as RP
 import Text.ParserCombinators.ReadP    ( string )
 
 import Control.Monad.State
+import Control.Monad.Identity
 
-import Data.Generics.UniplateStr ( rewriteM )
+import qualified Data.Generics.UniplateStr as Uniplate
 
 import HyLo.Test
 import HyLo.Signature.Simple ( PropSymbol )
+import HyLo.Model hiding ( unit_tests )
 import Test.QuickCheck
 
 data Rewr prop = Orig prop | Rewr Int
@@ -48,11 +50,11 @@ rewriteAll f = evalState (mapM (doRewrite . toRewrFormula . nnf) f) new_props
 
 -- the formula must be in NNF!
 doRewrite :: RewrFormula n p r v -> Rewriter p (RewrFormula n p r v)
-doRewrite = rewriteM $ inOrder [flatten,
-                                bubble,
-                                distributeMods,
-                                removeAtsFromMods,
-                                removeDisCon, removeDiaConDis]
+doRewrite = Uniplate.rewriteM $ inOrderM [flatten,
+                                 bubble,
+                                 distributeMods,
+                                 removeAtsFromMods,
+                                 removeDisCon, removeDiaConDis]
 
 freshProp :: Rewriter p (RewrFormula n p r v)
 freshProp = do (p:ps) <- get; put ps; return (Prop p)
@@ -81,7 +83,7 @@ bubble (Diam r d@(f:&:_))        | may_bub_dis f = do b <- bubble_dis d
     where bubble_dis (g :&: h)| isDis h   = yield (h :|: g)
                               | otherwise = do h' <- bubble_dis h
                                                return $ (g :&:) `fmap` h'
-          bubble_dis _                     = no_match
+          bubble_dis _                    = no_match
           --
           isDis (_ :|: _) = True
           isDis _         = False
@@ -99,11 +101,11 @@ removeAtsFromMods (Box  r (at_f@At{} :|: g)) = yield (at_f :|: Box  r g)
 removeAtsFromMods (Diam r (at_f@At{} :&: g)) = yield (at_f :&: Diam r g)
 removeAtsFromMods _                          = no_match
 
-removeDisCon (h :|: (f :&: g))   = do p <- freshProp
-                                      yield ( (h :|:      p) :&:
-                                              (f :|: (Neg p)) :&:
-                                              (g :|: (Neg p)) ) 
-removeDisCon (c@(_ :&: _) :|: h) = removeDisCon (h :|: c)
+removeDisCon ((f :&: g) :|: h)   = do p <- freshProp
+                                      yield (      (h  :|: p) :&:
+                                              ((Neg p) :|: f) :&:
+                                              ((Neg p) :|: g) )
+removeDisCon (h :|: c@(_ :&: _)) = removeDisCon (c :|: h)
 removeDisCon _                   = no_match
 
 removeDiaConDis (Diam r (dis@(_ :|: _) :&: h)) = do p <- freshProp
@@ -124,9 +126,52 @@ yield = return . Just
 no_match :: Rewriter p (Maybe (RewrFormula n p r v))
 no_match = return Nothing
 
-inOrder :: [RewriteRule n p r v] -> RewriteRule n p r v
-inOrder rules = \a -> fmap msum . sequence $ map ($ a) rules
+inOrderM :: Monad m => [Formula n p r v -> m (Maybe (Formula n p r v))]
+                   -> (Formula n p r v -> m (Maybe (Formula n p r v)))
+inOrderM rules = \a -> liftM msum . sequence $ map ($ a) rules
 
+inOrder :: [Formula n p r v -> Maybe (Formula n p r v)]
+        -> (Formula n p r v -> Maybe (Formula n p r v))
+inOrder rules = runIdentity . inOrderM rules'
+    where rules' = map (return .) rules
+
+simplify :: (Ord n, Ord p, Ord r, Ord v) => Formula n p r v -> Formula n p r v
+simplify = Uniplate.rewrite $ inOrder [simpl, orient]
+    where simpl (Neg Top)             = Just Bot
+          simpl (Neg Bot)             = Just Top
+          --
+          simpl (At   _ Top)          = Just Top
+          simpl (At   _ Bot)          = Just Bot
+          simpl (Box  _ Top)          = Just Top
+          simpl (Diam _ Bot)          = Just Bot
+          --
+          simpl (Bot :&: f)           = Just Bot
+          simpl (Top :&: f)           = Just f
+          simpl (f :&: Neg g)| f == g = Just Bot
+          simpl (Neg f :&: g)| f == g = Just Bot
+          simpl (f :&: g)    | f == g = Just f
+          --
+          simpl (Top :|: f)           = Just Top
+          simpl (Bot :|: f)           = Just f
+          simpl (f :|: g)    | f == g = Just f
+          simpl (f :|: Neg g)| f == g = Just Top
+          --
+          simpl (f :<-->: g) | f == g = Just Top
+          simpl (Top :<-->: f)        = Just f
+          simpl (Bot :<-->: f)        = Just (Neg f)
+          --
+          simpl (Top :-->: f)         = Just f
+          simpl (Bot :-->: _)         = Just Top
+          simpl (f :-->: Top)         = Just Top
+          simpl (f :-->: Bot)         = Just (Neg f)
+          simpl (f :-->: g)  | f == g = Just Top
+          --
+          simpl _           = Nothing
+          --
+          orient (f  :&:   g) | f > g = Just (g  :&: f)
+          orient (f  :|:   g) | f > g = Just (g  :|: f)
+          orient (f :<-->: g) | f > g = Just (g :<-->: f)
+          orient _                  = Nothing
 
 -- QuickCheck stuff
 
@@ -143,6 +188,19 @@ prop_read_Rewr p = p == (read . show $ p)
 prop_read_RewrRewr :: Rewr (Rewr PropSymbol) -> Bool
 prop_read_RewrRewr p = p == (read . show $ p)
 
+prop_simplifyIsSound :: TestFormula -> Property
+prop_simplifyIsSound f = forAll (modelFor f) $ \m ->
+                           forAll (valuationFor m f) $ \g ->
+                             forAll (worldOf m) $ \w ->
+                                (m,g,w) |= f `iff` (m,g,w) |= f'
+    where f' = simplify f
+
+-- these properties are assumed to hold by the rewritings
+precond_topBotSmall :: TestFormula -> Property
+precond_topBotSmall f = not (f `elem` [Top,Bot]) ==> (f > Top && f > Bot)
+
 unit_tests :: UnitTest
-unit_tests = [("read/show Rewr",      runTest prop_read_Rewr),
-              ("read/show Rewr Rewr", runTest prop_read_RewrRewr)]
+unit_tests = [("read/show Rewr",         runTest prop_read_Rewr),
+              ("read/show Rewr Rewr",    runTest prop_read_RewrRewr),
+              ("simplify is sound",      runTest prop_simplifyIsSound),
+              ("precond: top-bot small", runTest precond_topBotSmall)]
