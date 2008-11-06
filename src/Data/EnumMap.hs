@@ -50,7 +50,7 @@ delete k (EM m) = EM $ IntMap.delete (fromEnum k) m
 update :: Enum a => (b -> Maybe b) -> a -> EnumMap a b -> EnumMap a b
 update f k (EM m) = EM $ IntMap.update f (fromEnum k) m
 
-lookup :: (Enum a, Monad m) => a -> EnumMap a b -> m b
+lookup :: Enum a => a -> EnumMap a b -> Maybe b
 lookup k (EM m) = IntMap.lookup (fromEnum k) m
 
 (!) :: Enum a => EnumMap a b -> a -> b
