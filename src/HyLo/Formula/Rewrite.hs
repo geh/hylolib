@@ -80,7 +80,7 @@ bubble (f :&: (at_f@At{} :&: g)) | not (isAtF f) = yield (at_f :&: (f :&: g))
 bubble (f :|: (at_f@At{} :|: g)) | not (isAtF f) = yield (at_f :|: (f :|: g))
 bubble (Diam r d@(f:&:_))        | may_bub_dis f = do b <- bubble_dis d
                                                       return $ (Diam r) `fmap` b
-    where bubble_dis (g :&: h)| isDis h   = yield (h :|: g)
+    where bubble_dis (g :&: h)| isDis h   = yield (h :&: g)
                               | otherwise = do h' <- bubble_dis h
                                                return $ (g :&:) `fmap` h'
           bubble_dis _                    = no_match
@@ -110,9 +110,9 @@ removeDisCon _                   = no_match
 
 removeDiaConDis (Diam r (dis@(_ :|: _) :&: h)) = do p <- freshProp
                                                     yield (
-                                                       (Diam r p)            :&:
-                                                       (Box r $ h :|: Neg p) :&:
-                                                       (Box r $ dis :|: h) )
+                                                     (Diam r p)              :&:
+                                                     (Box r $ h   :|: Neg p) :&:
+                                                     (Box r $ dis :|: Neg p) )
 removeDiaConDis (Diam r (h :&: d@(_ :|: _))) = removeDiaConDis (Diam r (d:&:h))
 removeDiaConDis _                              = no_match
 
