@@ -30,7 +30,10 @@ import HyLo.Signature.Simple ( PropSymbol(..),
                                StateVar(..),
                                RelSymbol(..) )
 
-import HyLo.Formula ( Formula(..) )
+-- since ghc 6.10, "Down" is defined in GHC.Exts, that is included
+-- (unqualified) in the parser. we need to use Formula.Down instead of
+-- simply Down to avoid ambiguities...
+import HyLo.Formula as Formula ( Formula(..) )
 }
 
 %name parse
@@ -104,8 +107,8 @@ Formula :
 | at2 nom Formula %prec at         { At   $2 $3   }
 | var at Formula                   { Atv  $1 $3   }
 | at2 var Formula %prec at         { Atv  $2 $3   }
-| down '(' var  Formula ')'        { Down $3 $4   }
-| down var '.' Formula %prec down  { Down $2 $4   }
+| down '(' var  Formula ')'        { Formula.Down $3 $4   }
+| down var '.' Formula %prec down  { Formula.Down $2 $4   }
 | '(' Formula ')'                  { $2           }
 
 {
