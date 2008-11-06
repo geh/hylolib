@@ -1,6 +1,4 @@
-{-# OPTIONS_GHC -fglasgow-exts
-                -fallow-undecidable-instances
-                -fno-warn-incomplete-patterns #-}
+{-# OPTIONS_GHC -fno-warn-incomplete-patterns #-}
 module HyLo.Formula.NNF(
     module HyLo.Formula.NNF.TypeLevel,
     --

@@ -1,4 +1,3 @@
-{-# OPTIONS_GHC -fglasgow-exts -fallow-undecidable-instances #-}
 module HyLo.Model.Herbrand( HerbrandModel, herbrand, inducedModel,
                             expand, removeWorld,
                             unit_tests )
