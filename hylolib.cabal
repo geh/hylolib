@@ -46,20 +46,3 @@ Library
   hs-source-dirs:      src
   ghc-options:         -Wall -O2
   ghc-prof-options:    -auto-all
-
-Executable   mcheck
-  Main-is:             mcheck.hs
---  build-depends:       hylolib
-  hs-source-dirs:      src
-  ghc-options:         -O2 -Wall
-  -- Remove these later...
-  Extensions:          GADTs
-                       ScopedTypeVariables
-                       MultiParamTypeClasses
-                       FunctionalDependencies
-                       FlexibleContexts
-                       FlexibleInstances
-                       UndecidableInstances
-  Other-modules:       HyLo.InputFile.Lexer
-                       HyLo.InputFile.Parser
-
