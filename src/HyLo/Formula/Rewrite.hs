@@ -51,10 +51,10 @@ rewriteAll f = evalState (mapM (doRewrite . toRewrFormula . nnf) f) new_props
 -- the formula must be in NNF!
 doRewrite :: RewrFormula n p r v -> Rewriter p (RewrFormula n p r v)
 doRewrite = Uniplate.rewriteM $ inOrderM [flatten,
-                                 bubble,
-                                 distributeMods,
-                                 removeAtsFromMods,
-                                 removeDisCon, removeDiaConDis]
+                                          bubble,
+                                          distributeMods,
+                                          removeAtsFromMods,
+                                          removeDisCon, removeDiaConDis]
 
 freshProp :: Rewriter p (RewrFormula n p r v)
 freshProp = do (p:ps) <- get; put ps; return (Prop p)
