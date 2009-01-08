@@ -59,6 +59,9 @@ data Formula n p r v f where
     Down    :: v -> Formula n p r v f -> Formula n p r v (Down f)
     --
     Opaque  :: Formula n p r v f -> Formula n p r v Opaque
+    -- --------------
+    -- IMPORTANT: As an invariant, Opaque (Opaque _) is an invalid term
+    -- --------------
 
 instance (Eq n, Eq p, Eq r, Eq v) => Eq (Formula n p r v f) where
     f1 == f2 = unNNF f1 == unNNF f2
@@ -176,15 +179,11 @@ opaque :: Formula n p r v f -> Formula n p r v Opaque
 opaque o_f@(Opaque _) = o_f
 opaque f              = Opaque f
 
-maybeAddPrefix :: n
-               -> Formula n p r v Opaque
-               -> Formula n p r v (At Nom Opaque)
+maybeAddPrefix :: n -> Formula n p r v Opaque -> Formula n p r v (At Nom Opaque)
 maybeAddPrefix _ (Opaque (At n f)) = At n (opaque f)
 maybeAddPrefix i  opaque_f         = At i  opaque_f
 
-nnfAtFormula :: n
-             -> F.Formula n p r v
-             -> Formula n p r v (At Nom Opaque)
+nnfAtFormula :: n -> F.Formula n p r v -> Formula n p r v (At Nom Opaque)
 nnfAtFormula n = maybeAddPrefix n . get . unsafeFromF . F.nnf
     where get = maybe (error $ "nnfAtFormula: Unexpected formula") id
 
@@ -408,7 +407,7 @@ instance Negation (Formula n p r v) Opaque Opaque where
     neg (Opaque  (At   i f))  = Opaque $ At   i (neg . opaque $ f)
     neg (Opaque  (Atv  x f))  = Opaque $ Atv  x (neg . opaque $ f)
     neg (Opaque  (Down x f))  = Opaque $ Down x (neg . opaque $ f)
-    neg (Opaque f@Opaque{})   = neg f
+    neg (Opaque  Opaque{})    = error "neg: opaque-opaque!"
 
 
 mapSig :: (n -> n')
@@ -505,34 +504,38 @@ instance InstanceFreeVar (Formula n p r v) v n f g
     instanceFreeVar x i (Box r f) = Box r (instanceFreeVar x i f)
 
 instance Eq v => InstanceFreeVar (Formula n p r v) v n Disj Disj where
-    instanceFreeVar x i (Disj fs) = Disj $ map (instanceFreeVar x i . Opaque) fs
+    instanceFreeVar x i (Disj fs) = Disj $ map (instanceFreeVar x i . opaque) fs
 
 instance Eq v => InstanceFreeVar (Formula n p r v) v n Conj Conj where
-    instanceFreeVar x i (Conj fs) = Conj $ map (instanceFreeVar x i . Opaque) fs
+    instanceFreeVar x i (Conj fs) = Conj $ map (instanceFreeVar x i . opaque) fs
 
 
 instance Eq v => InstanceFreeVar (Formula n p r v) v n Opaque Opaque where
     instanceFreeVar x i (Opaque f@Top)       = Opaque (instanceFreeVar x i f)
     instanceFreeVar x i (Opaque f@Nom{})     = Opaque (instanceFreeVar x i f)
     instanceFreeVar x i (Opaque f@Prop{})    = Opaque (instanceFreeVar x i f)
-    instanceFreeVar x i (Opaque f@SVar{})    = Opaque (instanceFreeVar x i f)
+                                                -- result may be opaqued
+    instanceFreeVar x i (Opaque f@SVar{})    = opaque (instanceFreeVar x i f)
     instanceFreeVar x i (Opaque f@NegTop{})  = Opaque (instanceFreeVar x i f)
     instanceFreeVar x i (Opaque f@NegNom{})  = Opaque (instanceFreeVar x i f)
     instanceFreeVar x i (Opaque f@NegProp{}) = Opaque (instanceFreeVar x i f)
-    instanceFreeVar x i (Opaque f@NegSVar{}) = Opaque (instanceFreeVar x i f)
+                                                -- result may be opaqued
+    instanceFreeVar x i (Opaque f@NegSVar{}) = opaque (instanceFreeVar x i f)
     instanceFreeVar x i (Opaque f@Disj{})    = Opaque (instanceFreeVar x i f)
     instanceFreeVar x i (Opaque f@Conj{})    = Opaque (instanceFreeVar x i f)
     instanceFreeVar x i (Opaque (Diam r f))  = Opaque (instanceFreeVar x i
-                                                            (Diam r $ Opaque f))
+                                                            (Diam r $ opaque f))
     instanceFreeVar x i (Opaque (Box  r f))  = Opaque (instanceFreeVar x i
-                                                            (Box  r $ Opaque f))
+                                                            (Box  r $ opaque f))
     instanceFreeVar x i (Opaque (At  j f))   = Opaque (instanceFreeVar x i
-                                                            (At   j $ Opaque f))
-    instanceFreeVar x i (Opaque (Atv y f))   = Opaque (instanceFreeVar x i
-                                                            (Atv  y $ Opaque f))
-    instanceFreeVar x i (Opaque (Down y f))  = Opaque (instanceFreeVar x i
-                                                            (Down y $ Opaque f))
-    instanceFreeVar x i (Opaque f@Opaque{})  = Opaque (instanceFreeVar x i f)
+                                                            (At   j $ opaque f))
+                                                -- result may be opaqued
+    instanceFreeVar x i (Opaque (Atv y f))   = opaque (instanceFreeVar x i
+                                                            (Atv  y $ opaque f))
+                                                -- result may be opaqued
+    instanceFreeVar x i (Opaque (Down y f))  = opaque (instanceFreeVar x i
+                                                            (Down y $ opaque f))
+    instanceFreeVar _ _ (Opaque Opaque{})    = error "instanceFreeVar: opaque!"
 
 
 ---------------------------------------
