@@ -42,11 +42,10 @@ import HyLo.Formula as Formula ( Formula(..) )
              begin           { (TokenBegin    , _) }
              end             { (TokenEnd      , _) }
              at              { (TokenAt       , _) }
-             at2             { (TokenAt2      , _) }
+             colon           { (TokenColon    , _) }
              down            { (TokenDown     , _) }
              prop            { (TokenProp $$  , _) }
              nom             { (TokenNom $$   , _) }
-             var             { (TokenVar $$   , _) }
              true            { (TokenTrue     , _) }
              false           { (TokenFalse    , _) }
              neg             { (TokenNeg      , _) }
@@ -88,7 +87,7 @@ Formula :: { Formula NomSymbol PropSymbol RelSymbol }
 Formula :
   true                             { Top          }
 | false                            { Bot          }
-| var                              { Nom $1      }
+| var                              { SVar $1      }
 | nom                              { Nom  $1      }
 | prop                             { Prop $1      }
 | dia    Formula                   { Diam $1 $2   }
@@ -102,10 +101,10 @@ Formula :
 | neg Formula                      { Neg $2       }
 | Formula and Formula              { $1 :&: $3    }
 | Formula or Formula               { $1 :|: $3    }
-| nom at Formula                   { At  $1 $3   }
-| at2 nom Formula %prec at         { At  $2 $3   }
-| var at Formula                   { At  $1 $3   }
-| at2 var Formula %prec at         { At  $2 $3   }
+| nom at Formula                   { At   $1 $3   }
+| at2 nom Formula %prec at         { At   $2 $3   }
+| var at Formula                   { Atv  $1 $3   }
+| at2 var Formula %prec at         { Atv  $2 $3   }
 | down '(' var  Formula ')'        { Formula.Down $3 $4   }
 | down var '.' Formula %prec down  { Formula.Down $2 $4   }
 | '(' Formula ')'                  { $2           }

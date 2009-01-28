@@ -9,7 +9,8 @@ import Data.Char ( isSpace )
 
 import HyLo.Signature.Simple ( PropSymbol(..),
                                NomSymbol(..),
-                               RelSymbol(..), inv )
+                               RelSymbol(..), inv,
+                               StateVar(..) )
 }
 
 %wrapper "posn"
@@ -26,6 +27,8 @@ hyloTokens :-
   \%.*                      ;       -- strip comments
   \{ (~\} | \n)* \}         ;       -- strip multiple line comments
 
+  signature                 { discardValue TokenSignature}
+
   begin                     { discardValue TokenBegin }
   end                       { discardValue TokenEnd   }
 
@@ -33,7 +36,6 @@ hyloTokens :-
   false                     { discardValue TokenFalse }
   [Pp]@int                  { storeValue (TokenProp . prop  . tail) }
   [Nn]@int                  { storeValue (TokenNom  . nom   . tail) }
-  [Xx]@int                  { storeValue (TokenVar  . var   . tail) }
 
   \<$white*@rel?$white*\>   { storeValue (TokenDia . rel . dropEnds) }
   dia                       { discardValue (TokenDia defaultRel)     }
@@ -45,8 +47,8 @@ hyloTokens :-
 
   \[$white*\-@rel?$white*\] { storeValue (TokenBox . relI . tail . dropEnds) }
 
-  \:                        { discardValue TokenAt  }
-  \@                        { discardValue TokenAt2 }
+  \:                        { discardValue TokenColon  }
+  \@                        { discardValue TokenAt }
 
   A                         { discardValue TokenUBox }
   E                         { discardValue TokenUDia }
@@ -70,17 +72,18 @@ hyloTokens :-
   \;                        { discardValue TokenSC }
 
 {
-data Token = TokenBegin           | TokenEnd
+data Token = TokenSignature
+           | TokenBegin           | TokenEnd 
            | TokenTrue            | TokenFalse
-           | TokenProp PropSymbol | TokenNom NomSymbol  | TokenVar NomSymbol
+           | TokenProp PropSymbol | TokenNom NomSymbol  | TokenVar StateVar
            | TokenNeg             | TokenAnd            | TokenOr
-           | TokenAt              | TokenAt2            | TokenDown
+           | TokenAt              | TokenDown
            | TokenBox  RelSymbol  | TokenDia  RelSymbol
            | TokenImp             | TokenDimp
            | TokenUBox            | TokenUDia
            | TokenDBox            | TokenDDia
            | TokenOB              | TokenCB
-           | TokenDot             | TokenSC
+           | TokenDot             | TokenSC             | TokenColon
   deriving (Eq, Show, Read)
 
 data FilePos = FP{line :: Int, col :: Int} deriving (Eq, Show)
@@ -104,8 +107,8 @@ discardValue   token alexPos _ = (token, makeFilePos alexPos)
 dropEnds = init . tail
 
 prop   = PropSymbol . read
-nom    = N . read
-var    = X . read
+nom    = NomSymbol  . read
+var    = StateVar   . read
 rel  r
   | null r    = defaultRel
   | otherwise =  RelSymbol (read . tail . dropWhile isSpace $ r)
