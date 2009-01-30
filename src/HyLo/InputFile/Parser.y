@@ -27,7 +27,6 @@ import HyLo.InputFile.Lexer ( Token(..), FilePos, line, col )
 
 import HyLo.Signature.Simple ( PropSymbol(..),
                                NomSymbol(..),
-                               StateVar(..),
                                RelSymbol(..) )
 
 -- since ghc 6.10, "Down" is defined in GHC.Exts, that is included
@@ -75,21 +74,21 @@ import HyLo.Formula as Formula ( Formula(..) )
 
 %%
 
-Input :: { [Formula NomSymbol PropSymbol RelSymbol StateVar] }
+Input :: { [Formula NomSymbol PropSymbol RelSymbol] }
 Input :
   begin Formulas end               { $2 }
 
-Formulas :: { [Formula NomSymbol PropSymbol RelSymbol StateVar] }
+Formulas :: { [Formula NomSymbol PropSymbol RelSymbol] }
 Formulas :
   Formula                          { [$1] }
 | Formula ';' Formulas             { $1:$3 }
 
 
-Formula :: { Formula NomSymbol PropSymbol RelSymbol StateVar }
+Formula :: { Formula NomSymbol PropSymbol RelSymbol }
 Formula :
   true                             { Top          }
 | false                            { Bot          }
-| var                              { SVar $1      }
+| var                              { Nom $1      }
 | nom                              { Nom  $1      }
 | prop                             { Prop $1      }
 | dia    Formula                   { Diam $1 $2   }
@@ -103,10 +102,10 @@ Formula :
 | neg Formula                      { Neg $2       }
 | Formula and Formula              { $1 :&: $3    }
 | Formula or Formula               { $1 :|: $3    }
-| nom at Formula                   { At   $1 $3   }
-| at2 nom Formula %prec at         { At   $2 $3   }
-| var at Formula                   { Atv  $1 $3   }
-| at2 var Formula %prec at         { Atv  $2 $3   }
+| nom at Formula                   { At  $1 $3   }
+| at2 nom Formula %prec at         { At  $2 $3   }
+| var at Formula                   { At  $1 $3   }
+| at2 var Formula %prec at         { At  $2 $3   }
 | down '(' var  Formula ')'        { Formula.Down $3 $4   }
 | down var '.' Formula %prec down  { Formula.Down $2 $4   }
 | '(' Formula ')'                  { $2           }

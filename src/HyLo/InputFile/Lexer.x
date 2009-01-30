@@ -9,8 +9,7 @@ import Data.Char ( isSpace )
 
 import HyLo.Signature.Simple ( PropSymbol(..),
                                NomSymbol(..),
-                               RelSymbol(..), inv,
-                               StateVar(..) )
+                               RelSymbol(..), inv )
 }
 
 %wrapper "posn"
@@ -73,7 +72,7 @@ hyloTokens :-
 {
 data Token = TokenBegin           | TokenEnd
            | TokenTrue            | TokenFalse
-           | TokenProp PropSymbol | TokenNom NomSymbol  | TokenVar StateVar
+           | TokenProp PropSymbol | TokenNom NomSymbol  | TokenVar NomSymbol
            | TokenNeg             | TokenAnd            | TokenOr
            | TokenAt              | TokenAt2            | TokenDown
            | TokenBox  RelSymbol  | TokenDia  RelSymbol
@@ -105,8 +104,8 @@ discardValue   token alexPos _ = (token, makeFilePos alexPos)
 dropEnds = init . tail
 
 prop   = PropSymbol . read
-nom    = NomSymbol  . read
-var    = StateVar   . read
+nom    = N . read
+var    = X . read
 rel  r
   | null r    = defaultRel
   | otherwise =  RelSymbol (read . tail . dropWhile isSpace $ r)

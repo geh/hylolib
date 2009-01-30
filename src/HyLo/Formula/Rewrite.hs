@@ -32,7 +32,7 @@ instance Read prop => Read (Rewr prop) where
     readPrec = RP.choice [do 'O' <- RP.get; Orig `liftM` readPrec,
                           do RP.lift (string "RW_"); Rewr `liftM` readPrec]
 
-type RewrFormula n p r v = Formula n (Rewr p) r v
+type RewrFormula n p r = Formula n (Rewr p) r
 
 type Rewriter p = State [Rewr p]
 
@@ -40,10 +40,10 @@ runRewriter :: Rewriter p a -> a
 runRewriter r = evalState r new_props
   where new_props = map Rewr [0..]
 
-pnf :: [Formula n p r v] -> [Formula n (Rewr p) r v]
+pnf :: [Formula n p r] -> [Formula n (Rewr p) r]
 pnf = runRewriter . fmap concat . mapM (toPNF . toRewrFormula . listerize . nnf)
 
-freshProp :: Rewriter p (RewrFormula n p r v)
+freshProp :: Rewriter p (RewrFormula n p r)
 freshProp = do (p:ps) <- get
                put ps
                return (Prop p)
@@ -74,10 +74,10 @@ freshProp = do (p:ps) <- get
 --
 -- Observation: PNF implies NNF
 
-toRewrFormula :: Formula n p r v -> RewrFormula n p r v
-toRewrFormula = mapSig id Orig id id
+toRewrFormula :: Formula n p r -> RewrFormula n p r
+toRewrFormula = mapSig id Orig id
 
-listerize :: Formula n p r v -> Formula n p r v
+listerize :: Formula n p r -> Formula n p r
 listerize (f :|: g) = orify  . concatMap (orList  . listerize) $ [f,g]
 listerize (f :&: g) = andify . concatMap (andList . listerize) $ [f,g]
 listerize f         = composeMap id listerize f
@@ -86,7 +86,7 @@ listerize f         = composeMap id listerize f
 --   - ^(toPNF f) is in PNF
 --   - ^(toPNF f) and f are equisatisfiable
 --   - all isClause (toPNF f)
-toPNF :: RewrFormula n p r v -> Rewriter p [RewrFormula n p r v]
+toPNF :: RewrFormula n p r -> Rewriter p [RewrFormula n p r]
 toPNF f
   | isDisj f                  = removeDisCon =<< mapM toPNF (orList f)
   | isConj f                  = concat `fmap` mapM toPNF (andList f)
@@ -94,14 +94,14 @@ toPNF f
   | isAtomic f                = return [f] -- atomic or neg-atomic formula
   | otherwise                 = error $ "toPNF - unhandled case..." ++ shape f
 
-shape :: Formula n p r v -> String
-shape = show . mapSig (const ()) (const ()) (const ()) (const ())
+shape :: Formula n p r -> String
+shape = show . mapSig (const ()) (const ()) (const ())
 
 -- Expects a list [l1, l2,... lk] (k > 0), representing a disjunction of
 -- the conjunctions of li, where each li is a list of clauses. Observe that
 -- singleton lis must be literals, and every li is non-null.
 -- Returns an equisatisfiable list of clauses
-removeDisCon :: [[RewrFormula n p r v]] -> Rewriter p [RewrFormula n p r v]
+removeDisCon :: [[RewrFormula n p r]] -> Rewriter p [RewrFormula n p r]
 removeDisCon fs = mk_result `fmap` mapM (\_ -> freshProp) conjs
     where (lits, conjs)= partition isLit fs
             where isLit [f] = not (isDisj f)
@@ -115,9 +115,9 @@ removeDisCon fs = mk_result `fmap` mapM (\_ -> freshProp) conjs
 -- Returns an equisatisfiable list of clauses where:
 --   - m has been pushed inwards as much as possible
 --   - global formulas were poped outside the m-formulas
-addModalOp :: Modality n (Rewr p) r v
-           -> [RewrFormula n p r v]
-           -> Rewriter p [RewrFormula n p r v]
+addModalOp :: Modality n (Rewr p) r
+           -> [RewrFormula n p r]
+           -> Rewriter p [RewrFormula n p r]
 addModalOp m fs = case (isABox m, isADia m) of
                       (True,  False) -> return $ map (addBoxToCl m) fs
                       (False, True)  -> addDiaRemoveDis m fs
@@ -128,9 +128,7 @@ addModalOp m fs = case (isABox m, isADia m) of
 -- Expects a modality m (a box, not self-dual) and a _clause_ c.
 -- Returns a clause equivalent to prefixing m to c, without global formulas
 -- under the scope of m
-addBoxToCl :: Modality n (Rewr p) r v
-           -> RewrFormula n p r v
-           -> RewrFormula n p r v
+addBoxToCl :: Modality n (Rewr p) r -> RewrFormula n p r -> RewrFormula n p r
 addBoxToCl m = orify . addBoxToF . partition isGlobalF . orList
     where addBoxToF (globals, locals) = (apply m $ orify locals) : globals
 
@@ -139,9 +137,7 @@ addBoxToCl m = orify . addBoxToF . partition isGlobalF . orList
 -- under the scope of m
 --
 -- Observe that this function is only used on a self-dual m
-addDiaToCl :: Modality n (Rewr p) r v
-           -> RewrFormula n p r v
-           -> RewrFormula n p r v
+addDiaToCl :: Modality n (Rewr p) r -> RewrFormula n p r -> RewrFormula n p r
 addDiaToCl m = orify . addDiaToF . partition isGlobalF . orList
     where addDiaToF (globals, locals) = globals ++ map (apply m) locals
 
@@ -149,9 +145,9 @@ addDiaToCl m = orify . addDiaToF . partition isGlobalF . orList
 -- Returns a list of clauses that is equisatisfiable with m^l,
 -- m is only in front of a neg-clause, no global formula is under the
 -- scope of m
-addDiaRemoveDis :: Modality n (Rewr p) r v
-                -> [RewrFormula n p r v]
-                -> Rewriter p [RewrFormula n p r v]
+addDiaRemoveDis :: Modality n (Rewr p) r
+                -> [RewrFormula n p r]
+                -> Rewriter p [RewrFormula n p r]
 addDiaRemoveDis m l = mk_res `fmap` mapM (\_ -> freshProp) disjs
     where (disjs, non_disjs) = partition isDisj l
           (globs, lits)      = partition isGlobalF non_disjs
@@ -162,102 +158,95 @@ addDiaRemoveDis m l = mk_res `fmap` mapM (\_ -> freshProp) disjs
                                   globs
                                ]
 
-orList :: Formula n p r v -> [Formula n p r v]
+orList :: Formula n p r -> [Formula n p r]
 orList = unfoldr next . Just
     where next (Just (a :|: b)) = Just (a, Just b)
           next (Just f)         = Just (f, Nothing)
           next Nothing          = Nothing
 
-orify :: [Formula n p r v] -> Formula n p r v
+orify :: [Formula n p r] -> Formula n p r
 orify [] = Bot
 orify fs = foldr1 (:|:) fs
 
-andList :: Formula n p r v -> [Formula n p r v]
+andList :: Formula n p r -> [Formula n p r]
 andList = unfoldr next . Just
     where next (Just (a :&: b)) = Just (a, Just b)
           next (Just f)         = Just (f, Nothing)
           next Nothing          = Nothing
 
-andify :: [Formula n p r v] -> Formula n p r v
+andify :: [Formula n p r] -> Formula n p r
 andify [] = Top
 andify fs = foldr1 (:&:) fs
 
 
-isConj :: Formula n p r v -> Bool
+isConj :: Formula n p r -> Bool
 isConj (_ :&: _) = True
 isConj _         = False
 
-isDisj :: Formula n p r v -> Bool
+isDisj :: Formula n p r -> Bool
 isDisj (_ :|: _) = True
 isDisj _         = False
 
-isAtomic :: Formula n p r v -> Bool
+isAtomic :: Formula n p r -> Bool
 isAtomic  Top     = True
 isAtomic  Bot     = True
 isAtomic (Nom  _) = True
 isAtomic (Prop _) = True
-isAtomic (SVar _) = True
 isAtomic (Neg f)  = isAtomic f
 isAtomic _        = False
 
-isGlobalF :: Formula n p r v -> Bool
+isGlobalF :: Formula n p r -> Bool
 isGlobalF  = maybe False (isGlobal . fst) . modality
 
-data Modality n p r v = M_Box r | M_Dia  r
-                      | M_A      | M_E
-                      | M_D      | M_B
-                           | M_At   n
-                           | M_Atv  v
-                           | M_Down v
+data Modality n p r = M_Box r | M_Dia  r
+                    | M_A     | M_E
+                    | M_D     | M_B
+                    | M_At   n
+                    | M_Down n
 
-isABox :: Modality n p r v -> Bool
+isABox :: Modality n p r -> Bool
 isABox M_Box {} = True
 isABox M_At  {} = True
-isABox M_Atv {} = True
 isABox M_Down{} = True
 isABox M_A      = True
 isABox M_D      = True
 isABox _        = False
 
-isADia :: Modality n p r v -> Bool
+isADia :: Modality n p r -> Bool
 isADia M_At  {} = True
-isADia M_Atv {} = True
 isADia M_Down{} = True
 isADia m        = not $ isABox m
 
-isGlobal :: Modality n p r v -> Bool
+isGlobal :: Modality n p r -> Bool
 isGlobal M_Box {} = False
 isGlobal M_Dia {} = False
 isGlobal M_Down{} = False
 isGlobal _        = True
 
-apply :: Modality n p r v -> Formula n p r v -> Formula n p r v
+apply :: Modality n p r -> Formula n p r -> Formula n p r
 apply (M_Box  r) = Box  r
 apply (M_Dia  r) = Diam r
 apply (M_At   i) = At   i
-apply (M_Atv  x) = Atv  x
 apply (M_Down x) = Down x
 apply  M_A       = A
 apply  M_E       = E
 apply  M_D       = D
 apply  M_B       = B
 
-dual :: Modality n p r v -> Modality n p r v
+dual :: Modality n p r -> Modality n p r
 dual (M_Box  r) = M_Dia  r
 dual (M_Dia  r) = M_Box  r
 dual m@M_At  {} = m
-dual m@M_Atv {} = m
 dual m@M_Down{} = m
 dual  M_A       = M_E
 dual  M_E       = M_A
 dual  M_D       = M_B
 dual  M_B       = M_D
 
-modality :: Formula n p r v -> Maybe (Modality n p r v, Formula n p r v)
+modality :: Formula n p r -> Maybe (Modality n p r, Formula n p r)
 modality (Diam r f) = Just (M_Dia  r, f)
 modality (Box  r f) = Just (M_Box  r, f)
 modality (At   i f) = Just (M_At   i, f)
-modality (Atv  x f) = Just (M_Atv  x, f)
 modality (Down x f) = Just (M_Down x, f)
 modality (A f)      = Just (M_A     , f)
 modality (E f)      = Just (M_E     , f)
@@ -265,7 +254,7 @@ modality (D f)      = Just (M_D     , f)
 modality (B f)      = Just (M_B     , f)
 modality _          = Nothing
 
-simplify :: (Ord n, Ord p, Ord r, Ord v) => Formula n p r v -> Formula n p r v
+simplify :: (Ord n, Ord p, Ord r) => Formula n p r -> Formula n p r
 simplify = Uniplate.rewrite simpl
     where simpl (Neg Top)             = Just Bot
           simpl (Neg Bot)             = Just Top
@@ -320,9 +309,8 @@ prop_read_RewrRewr p = p == (read . show $ p)
 
 prop_simplifyIsSound :: TestFormula -> Property
 prop_simplifyIsSound f = forAll (modelFor f) $ \m ->
-                           forAll (valuationFor m f) $ \g ->
-                             forAll (worldOf m) $ \w ->
-                                (m,g,w) |= f `iff` (m,g,w) |= f'
+                           forAll (worldOf m) $ \w ->
+                              (m,w) |= f `iff` (m,w) |= f'
     where f' = simplify f
 
 -- these properties are assumed to hold by the rewritings

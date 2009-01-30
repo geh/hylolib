@@ -1,7 +1,7 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
 module HyLo.Formula(Formula(..), nnf,
                     composeFold, composeFoldM, composeMap, composeMapM,
-                    mapSig, freeVars,
+                    mapSig, freeVars, boundVars,
                     --
                     TestFormula, metap_read_Formula, unit_tests)
 
@@ -22,56 +22,52 @@ import Text.ParserCombinators.ReadP ( string, skipSpaces, )
 import Text.ParserCombinators.ReadPrec ( ReadPrec, (<++), choice,
                                          lift, prec, pfail, reset )
 
-import qualified Data.Set  as Set
 import qualified Data.List as List
 
 import Data.Generics.PlateDirect
 
-import HyLo.Signature ( HasSignature(..), HasVariables(..),
+import HyLo.Signature ( HasSignature(..),
                         emptySignature, merge,
                         addNomToSig, addPropToSig, addRelToSig )
 
-import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol, StateVar )
+import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol )
 
-data Formula n p r v = Top
-                     | Bot
-                     | Prop p
-                     | Nom  n
-                     | SVar v
-                     --
-                     | Neg  (Formula n p r v)
-                     --
-                     | (Formula n p r v)  :&:   (Formula n p r v)
-                     | (Formula n p r v)  :|:   (Formula n p r v)
-                     | (Formula n p r v) :-->:  (Formula n p r v)
-                     | (Formula n p r v) :<-->: (Formula n p r v)
-                     --
-                     | Diam r (Formula n p r v)
-                     | Box  r (Formula n p r v)
-                     --
-                     | At  n  (Formula n p r v)
-                     | Atv v  (Formula n p r v)
-                     --
-                     | A (Formula n p r v)
-                     | E (Formula n p r v)
-                     --
-                     | D (Formula n p r v)
-                     | B (Formula n p r v)
-                     --
-                     | Down v (Formula n p r v)
+data Formula n p r = Top
+                   | Bot
+                   | Prop p
+                   | Nom  n
+                   --
+                   | Neg  (Formula n p r)
+                   --
+                   | (Formula n p r)  :&:   (Formula n p r)
+                   | (Formula n p r)  :|:   (Formula n p r)
+                   | (Formula n p r) :-->:  (Formula n p r)
+                   | (Formula n p r) :<-->: (Formula n p r)
+                   --
+                   | Diam r (Formula n p r)
+                   | Box  r (Formula n p r)
+                   --
+                   | At  n  (Formula n p r)
+                   --
+                   | A (Formula n p r)
+                   | E (Formula n p r)
+                   --
+                   | D (Formula n p r)
+                   | B (Formula n p r)
+                   --
+                   | Down n (Formula n p r)
                        deriving(Eq, Ord)
 
 infixl 8 :&:, :|:
 infix  7 :<-->:
 infixr 7 :-->:
 
-instance Uniplate (Formula n p r v) where
+instance Uniplate (Formula n p r) where
     uniplate  Top           = plate Top
     uniplate  Bot           = plate Bot
     --
     uniplate (Prop p)       = plate Prop |- p
     uniplate (Nom  n)       = plate Nom  |- n
-    uniplate (SVar s)       = plate SVar |- s
     --
     uniplate (Neg f)        = plate Neg |* f
     --
@@ -84,7 +80,6 @@ instance Uniplate (Formula n p r v) where
     uniplate (Box r f)      = plate Box  |- r |* f
     --
     uniplate (At  n f)      = plate At  |- n |* f
-    uniplate (Atv x f)      = plate Atv |- x |* f
     --
     uniplate (A f)          = plate A |* f
     uniplate (E f)          = plate E |* f
@@ -94,13 +89,12 @@ instance Uniplate (Formula n p r v) where
     --
     uniplate (Down x f)     = plate Down |- x |* f
 
-instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r v) n p r where
+instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r) n p r where
     getSignature  Top           = emptySignature
     getSignature  Bot           = emptySignature
     --
     getSignature (Prop p)       = addPropToSig p emptySignature
     getSignature (Nom  n)       = addNomToSig  n emptySignature
-    getSignature (SVar _)       = emptySignature
     --
     getSignature (Neg f)        = getSignature f
     --
@@ -113,7 +107,6 @@ instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r v) n p r where
     getSignature (Box r f)      = addRelToSig r (getSignature f)
     --
     getSignature (At  n f)      = addNomToSig n (getSignature f)
-    getSignature (Atv _ f)      = getSignature f
     --
     getSignature (A f)          = getSignature f
     getSignature (E f)          = getSignature f
@@ -123,24 +116,15 @@ instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r v) n p r where
     --
     getSignature (Down _ f)     = getSignature f
 
-instance Ord v => HasVariables (Formula n p r v) v where
-    getVariables (SVar x)   = Set.singleton x
-    getVariables (Atv  x f) = Set.insert x (getVariables f)
-    getVariables (Down x f) = Set.insert x (getVariables f)
-    getVariables f          = composeFold Set.empty Set.union getVariables f
-
-
-nnf :: Formula n p r v -> Formula n p r v
+nnf :: Formula n p r -> Formula n p r
 nnf f@Top                = f
 nnf f@Bot                = f
 nnf f@(Neg Top)          = f
 nnf f@(Neg Bot)          = f
 nnf f@Prop{}             = f
 nnf f@Nom{}              = f
-nnf f@SVar{}             = f
 nnf f@(Neg Prop{})       = f
 nnf f@(Neg Nom{})        = f
-nnf f@(Neg SVar{})       = f
 --
 nnf   (Neg (Neg f))      = nnf f
 nnf      (f1 :&: f2)     = (nnf       f1)           :&: (nnf        f2)
@@ -156,21 +140,11 @@ nnf (Neg (Diam r f))     = Box  r $ nnf (Neg f)
 nnf      (Box r f)       = Box  r $ nnf      f
 nnf (Neg (Box r f))      = Diam r $ nnf (Neg f)
 --
---
 nnf      (At _ f@At{})    = nnf      f
 nnf (Neg (At _ f@At{}))   = nnf (Neg f)
-nnf      (At _ f@Atv{})   = nnf      f
-nnf (Neg (At _ f@Atv{}))  = nnf (Neg f)
-nnf      (Atv _ f@At{})   = nnf      f
-nnf (Neg (Atv _ f@At{}))  = nnf (Neg f)
-nnf      (Atv _ f@Atv{})  = nnf      f
-nnf (Neg (Atv _ f@Atv{})) = nnf (Neg f)
---
 --
 nnf      (At n f)        = At n $ nnf f
 nnf (Neg (At n f))       = At n $ nnf (Neg f)
-nnf      (Atv v f)       = Atv v $ nnf f
-nnf (Neg (Atv v f))      = Atv v $ nnf (Neg f)
 nnf      (A f)           = A (nnf f)
 nnf (Neg (A f))          = E $ nnf (Neg f)
 nnf      (E f)           = E (nnf f)
@@ -179,15 +153,14 @@ nnf      (D f)           = D (nnf f)
 nnf (Neg (D f))          = B $ nnf (Neg f)
 nnf      (B f)           = B (nnf f)
 nnf (Neg (B f))          = D $ nnf (Neg f)
-nnf      (Down v f)      = Down v $ nnf f
-nnf (Neg (Down v f))     = Down v $ nnf (Neg f)
+nnf      (Down x f)      = Down x $ nnf f
+nnf (Neg (Down x f))     = Down x $ nnf (Neg f)
 
-instance (Show n, Show p, Show r, Show v) => Show (Formula n p r v) where
+instance (Show n, Show p, Show r) => Show (Formula n p r) where
     showsPrec _ Top          = showString "true"
     showsPrec _ Bot          = showString "false"
     showsPrec _ (Prop prop)  = shows prop
     showsPrec _ (Nom  nom)   = shows nom
-    showsPrec _ (SVar var)   = shows var
     --
     showsPrec _ (Neg f)      = showChar '-' . showsPrec 1 f
     --
@@ -214,7 +187,6 @@ instance (Show n, Show p, Show r, Show v) => Show (Formula n p r v) where
                                  showsPrec 1 f
     --
     showsPrec _ (At  i f)    = shows i . showChar ':' . showsPrec 1 f
-    showsPrec _ (Atv x f)    = shows x . showChar ':' . showsPrec 1 f
     --
     showsPrec _ (A f)        = showChar 'A' . showsPrec 1 f
     showsPrec _ (E f)        = showChar 'E' . showsPrec 1 f
@@ -226,36 +198,31 @@ instance (Show n, Show p, Show r, Show v) => Show (Formula n p r v) where
                                  showsPrec 1 f
 
 
-instance (Read n, Read p, Read r, Read v) => Read (Formula n p r v) where
+instance (Read n, Read p, Read r) => Read (Formula n p r) where
     readPrec = choice [do t <- left; infixOps t,
                        do t <- paren readPrec; infixOps t]
 
 
-left :: (Read n, Read p, Read r, Read v) => ReadPrec (Formula n p r v)
+left :: (Read n, Read p, Read r) => ReadPrec (Formula n p r)
 left = choice [
            do token "true" ; return Top,
            do token "false"; return Bot,
            Prop <$> prop,
            Nom  <$> nom,
-           SVar <$> var,
            prec 9 $ do token "-"; Neg <$> readPrec,
            prec 9 $ do i <- nom; token ":"; At  i <$> readPrec,
-           prec 9 $ do x <- var; token ":"; Atv x <$> readPrec,
            prec 9 $ do token "<"; r <- readPrec; token ">"; Diam r <$> readPrec,
            prec 9 $ do token "["; r <- readPrec; token "]"; Box  r <$> readPrec,
            prec 9 $ do token "A"; A <$> readPrec,
            prec 9 $ do token "E"; E <$> readPrec,
            prec 9 $ do token "D"; D <$> readPrec,
            prec 9 $ do token "B"; B <$> readPrec,
-           prec 9 $ do token "down"; x <- var; token "."; Down x <$> readPrec
+           prec 9 $ do token "down"; x <- nom; token "."; Down x <$> readPrec
           ]
     where prop = do p <- readPrec; blanks; return p
           nom  = do i <- readPrec; blanks; return i
-          var  = do x <- readPrec; blanks; return x
 
-infixOps :: (Read n, Read p, Read r, Read v)
-         => Formula n p r v
-         -> ReadPrec (Formula n p r v)
+infixOps :: (Read n,Read p,Read r) => Formula n p r -> ReadPrec (Formula n p r)
 infixOps f = first [onPrec 4 $
                       do token "^"   ; f' <- readPrec; infixOps (f  :&: f'),
                     onPrec 3 $
@@ -290,8 +257,8 @@ paren a = do token "("; r <- reset a; token ")"; return r
 -- "A pattern for almost compositional functions", Bringert and Ranta.
 composeFold :: b
             -> (b -> b -> b)
-            -> (Formula n p r v -> b)
-            -> (Formula n p r v -> b)
+            -> (Formula n p r -> b)
+            -> (Formula n p r -> b)
 composeFold zero combine g = \e -> case e of
     Neg f      -> g f
     l   :&:  r -> g l `combine` g r
@@ -301,7 +268,6 @@ composeFold zero combine g = \e -> case e of
     Diam _ f   -> g f
     Box  _ f   -> g f
     At   _ f   -> g f
-    Atv  _ f   -> g f
     A f        -> g f
     E f        -> g f
     D f        -> g f
@@ -312,8 +278,8 @@ composeFold zero combine g = \e -> case e of
 composeFoldM :: Monad m
              => m b
              -> (b -> b -> m b)
-             -> (Formula n p r v -> m b)
-             -> (Formula n p r v -> m b)
+             -> (Formula n p r -> m b)
+             -> (Formula n p r -> m b)
 composeFoldM zero combine g = \e -> case e of
     Neg f      -> g f
     l   :&:  r -> do gl <- g l; gr <- g r; combine gl gr
@@ -323,7 +289,6 @@ composeFoldM zero combine g = \e -> case e of
     Diam _ f   -> g f
     Box  _ f   -> g f
     At   _ f   -> g f
-    Atv  _ f   -> g f
     A f        -> g f
     E f        -> g f
     D f        -> g f
@@ -332,9 +297,9 @@ composeFoldM zero combine g = \e -> case e of
     _          -> zero
 
 
-composeMap :: (Formula n p r v -> Formula n p r v)
-           -> (Formula n p r v -> Formula n p r v)
-           -> (Formula n p r v -> Formula n p r v)
+composeMap :: (Formula n p r -> Formula n p r)
+           -> (Formula n p r -> Formula n p r)
+           -> (Formula n p r -> Formula n p r)
 composeMap baseCase g = \e -> case e of
     Neg f      -> Neg (g f)
     l   :&:  r -> g l   :&:  g r
@@ -344,7 +309,6 @@ composeMap baseCase g = \e -> case e of
     Diam r f   -> Diam r (g f)
     Box  r f   -> Box  r (g f)
     At   i f   -> At  i (g f)
-    Atv  x f   -> Atv x (g f)
     A f        -> A (g f)
     E f        -> E (g f)
     D f        -> D (g f)
@@ -353,9 +317,9 @@ composeMap baseCase g = \e -> case e of
     f          -> baseCase f
 
 composeMapM :: (Monad m, Functor m)
-            => (Formula n p r v -> m (Formula n p r v))
-            -> (Formula n p r v -> m (Formula n p r v))
-            -> (Formula n p r v -> m (Formula n p r v))
+            => (Formula n p r -> m (Formula n p r))
+            -> (Formula n p r -> m (Formula n p r))
+            -> (Formula n p r -> m (Formula n p r))
 composeMapM baseCase g = \e -> case e of
     Neg f      -> Neg <$> (g f)
     l   :&:  r -> liftM2 (:&:)    (g l) (g r)
@@ -365,7 +329,6 @@ composeMapM baseCase g = \e -> case e of
     Diam r f   -> Diam r <$> (g f)
     Box  r f   -> Box  r <$> (g f)
     At   i f   -> At  i  <$> (g f)
-    Atv  x f   -> Atv x  <$> (g f)
     A f        -> A <$> (g f)
     E f        -> E <$> (g f)
     D f        -> D <$> (g f)
@@ -376,50 +339,49 @@ composeMapM baseCase g = \e -> case e of
 mapSig :: (n -> n')
        -> (p -> p')
        -> (r -> r')
-       -> (v -> v')
-       -> Formula n  p  r  v
-       -> Formula n' p' r' v'
-mapSig _  _  _  _   Top       = Top
-mapSig _  _  _  _   Bot       = Bot
-mapSig _  mp _  _  (Prop p)   = Prop $ mp p
-mapSig mn _  _  _  (Nom  i)   = Nom  $ mn i
-mapSig _  _  _  mv (SVar x)   = SVar $ mv x
-mapSig mn mp mr mv (Neg f)    = Neg  $ mapSig mn mp mr mv f
-mapSig mn mp mr mv (f :&: g)  = mapSig mn mp mr mv f  :&: mapSig mn mp mr mv g
-mapSig mn mp mr mv (f :|: g)  = mapSig mn mp mr mv f  :|: mapSig mn mp mr mv g
-mapSig mn mp mr mv (f:-->:g)  = mapSig mn mp mr mv f :-->:mapSig mn mp mr mv g
-mapSig mn mp mr mv (f:<-->:g) = mapSig mn mp mr mv f:<-->:mapSig mn mp mr mv g
-mapSig mn mp mr mv (Diam r f) = Diam (mr r) $ mapSig mn mp mr mv f
-mapSig mn mp mr mv (Box  r f) = Box  (mr r) $ mapSig mn mp mr mv f
-mapSig mn mp mr mv (At   i f) = At   (mn i) $ mapSig mn mp mr mv f
-mapSig mn mp mr mv (Atv  x f) = Atv  (mv x) $ mapSig mn mp mr mv f
-mapSig mn mp mr mv (A f)      = A $ mapSig mn mp mr mv f
-mapSig mn mp mr mv (E f)      = E $ mapSig mn mp mr mv f
-mapSig mn mp mr mv (D f)      = D $ mapSig mn mp mr mv f
-mapSig mn mp mr mv (B f)      = B $ mapSig mn mp mr mv f
-mapSig mn mp mr mv (Down  x f)= Down (mv x) $ mapSig mn mp mr mv f
+       -> Formula n  p  r 
+       -> Formula n' p' r'
+mapSig _  _  _   Top       = Top
+mapSig _  _  _   Bot       = Bot
+mapSig _  mp _  (Prop p)   = Prop $ mp p
+mapSig mn _  _  (Nom  i)   = Nom  $ mn i
+mapSig mn mp mr (Neg f)    = Neg  $ mapSig mn mp mr f
+mapSig mn mp mr (f :&: g)  = mapSig mn mp mr f  :&: mapSig mn mp mr g
+mapSig mn mp mr (f :|: g)  = mapSig mn mp mr f  :|: mapSig mn mp mr g
+mapSig mn mp mr (f:-->:g)  = mapSig mn mp mr f :-->:mapSig mn mp mr g
+mapSig mn mp mr (f:<-->:g) = mapSig mn mp mr f:<-->:mapSig mn mp mr g
+mapSig mn mp mr (Diam r f) = Diam (mr r) $ mapSig mn mp mr f
+mapSig mn mp mr (Box  r f) = Box  (mr r) $ mapSig mn mp mr f
+mapSig mn mp mr (At   i f) = At   (mn i) $ mapSig mn mp mr f
+mapSig mn mp mr (A f)      = A $ mapSig mn mp mr f
+mapSig mn mp mr (E f)      = E $ mapSig mn mp mr f
+mapSig mn mp mr (D f)      = D $ mapSig mn mp mr f
+mapSig mn mp mr (B f)      = B $ mapSig mn mp mr f
+mapSig mn mp mr (Down x f) = Down (mn x) $ mapSig mn mp mr f
 
 
-freeVars :: Eq v => Formula n p r v -> [v]
-freeVars (SVar x)   = [x]
-freeVars (Atv  x f) = [x] `List.union` freeVars f
-freeVars (Down x f) = List.delete x (freeVars f)
+freeVars :: Eq n => Formula n p r -> [n]
+freeVars (Nom i)    = [i]
+freeVars (At i f)   = [i] `List.union` freeVars f
+freeVars (Down i f) = List.delete i (freeVars f)
 freeVars f          = composeFold [] List.union freeVars f
+
+boundVars :: Eq n => Formula n p r -> [n]
+boundVars f = [i | Down i _ <- universe f]
 
 ---------------------------------------
 -- QuickCheck stuff                   -
 ---------------------------------------
 
-instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v)
-      => Arbitrary (Formula n p r v) where
-    arbitrary   =  sized form
+instance (Arbitrary n, Arbitrary p, Arbitrary r) => Arbitrary (Formula n p r)
+  where
+    arbitrary   = sized form
         where form    0 = oneof simple
               form    n = oneof (simple ++ complex n)
               simple    = [return Top,
                            return Bot,
                            Prop <$> arbitrary,
-                           Nom  <$> arbitrary,
-                           SVar <$> arbitrary]
+                           Nom  <$> arbitrary]
               complex n = [Neg  <$> (form $ n-1),
                            --
                            liftM2 (:&:)    (form $ n `div` 2)
@@ -437,7 +399,6 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v)
                            liftM2 Diam     arbitrary (form $ n - 1),
                            liftM2 Box      arbitrary (form $ n - 1),
                            liftM2 At       arbitrary (form $ n - 1),
-                           liftM2 Atv      arbitrary (form $ n - 1),
                            liftM2 Down     arbitrary (form $ n - 1),
                            --
                            A <$> (form $ n -1),
@@ -450,30 +411,27 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r, Arbitrary v)
     coarbitrary Bot          = variant 1
     coarbitrary (Prop p)     = variant 2  . coarbitrary p
     coarbitrary (Nom  n)     = variant 3  . coarbitrary n
-    coarbitrary (SVar x)     = variant 4  . coarbitrary x
-    coarbitrary (Neg  f)     = variant 5  . coarbitrary f
-    coarbitrary (l   :&:  r) = variant 6  . coarbitrary l . coarbitrary r
-    coarbitrary (l   :|:  r) = variant 7  . coarbitrary l . coarbitrary r
-    coarbitrary (l  :-->: r) = variant 8  . coarbitrary l . coarbitrary r
-    coarbitrary (l :<-->: r) = variant 9  . coarbitrary l . coarbitrary r
-    coarbitrary (Diam r f)   = variant 10 . coarbitrary r . coarbitrary f
-    coarbitrary (Box  r f)   = variant 11 . coarbitrary r . coarbitrary f
-    coarbitrary (At   i f)   = variant 12 . coarbitrary i . coarbitrary f
-    coarbitrary (Atv  x f)   = variant 13 . coarbitrary x . coarbitrary f
-    coarbitrary (A f)        = variant 14 . coarbitrary f
-    coarbitrary (E f)        = variant 15 . coarbitrary f
-    coarbitrary (D f)        = variant 16 . coarbitrary f
-    coarbitrary (B f)        = variant 17 . coarbitrary f
-    coarbitrary (Down x f)   = variant 18 . coarbitrary x . coarbitrary f
+    coarbitrary (Neg  f)     = variant 4  . coarbitrary f
+    coarbitrary (l   :&:  r) = variant 5  . coarbitrary l . coarbitrary r
+    coarbitrary (l   :|:  r) = variant 6  . coarbitrary l . coarbitrary r
+    coarbitrary (l  :-->: r) = variant 7  . coarbitrary l . coarbitrary r
+    coarbitrary (l :<-->: r) = variant 8  . coarbitrary l . coarbitrary r
+    coarbitrary (Diam r f)   = variant 9  . coarbitrary r . coarbitrary f
+    coarbitrary (Box  r f)   = variant 10 . coarbitrary r . coarbitrary f
+    coarbitrary (At   i f)   = variant 11 . coarbitrary i . coarbitrary f
+    coarbitrary (A f)        = variant 12 . coarbitrary f
+    coarbitrary (E f)        = variant 13 . coarbitrary f
+    coarbitrary (D f)        = variant 14 . coarbitrary f
+    coarbitrary (B f)        = variant 15 . coarbitrary f
+    coarbitrary (Down x f)   = variant 16 . coarbitrary x . coarbitrary f
 
 metap_read_Formula :: (Show n, Read n, Eq n,
                        Show p, Read p, Eq p,
-                       Show r, Read r, Eq r,
-                       Show v, Read v, Eq v)
-                   => Formula n p r v -> Bool
+                       Show r, Read r, Eq r)
+                   => Formula n p r -> Bool
 metap_read_Formula f = (\fun -> (fun f) == (fun . read . show $ f)) show
 
-type TestFormula = Formula NomSymbol PropSymbol RelSymbol StateVar
+type TestFormula = Formula NomSymbol PropSymbol RelSymbol
 
 prop_read :: TestFormula  -> Bool
 prop_read = metap_read_Formula
@@ -503,7 +461,7 @@ prop_composeFoldMIdent z c g f = composeFold z c g f ==
 
 
 prop_mapSigId :: TestFormula -> Bool
-prop_mapSigId f = mapSig id id id id f == f
+prop_mapSigId f = mapSig id id id f == f
 
 prop_uniplateId :: TestFormula -> Bool
 prop_uniplateId f = f == (uncurry (flip ($)) . uniplateList) f

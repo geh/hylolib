@@ -7,7 +7,6 @@ data Top
 
 data Prop
 data Nom
-data SVar
 
 data Neg f
 
@@ -16,7 +15,7 @@ data Conj
 
 data Diam f
 data Box f
-data At a f
+data At f
 data Down f
 
 data Opaque
@@ -26,7 +25,7 @@ class IsSubformula  f_a a | f_a -> a
 instance IsSubformula (Neg  f) f
 instance IsSubformula (Diam f) f
 instance IsSubformula (Box  f) f
-instance IsSubformula (At a f) f
+instance IsSubformula (At   f) f
 instance IsSubformula (Down f) f
 
 class (IsSubformula f_a a, IsSubformula f_b b)
@@ -38,31 +37,30 @@ class (IsSubformula f_a a, IsSubformula f_b b)
 instance Replace a b (Neg  a) (Neg  b)
 instance Replace a b (Diam a) (Diam b)
 instance Replace a b (Box  a) (Box  b)
-instance Replace a b (At s a) (At s b)
+instance Replace a b (At   a) (At   b)
 instance Replace a b (Down a) (Down b)
 
 
-data Spec a = AtTop     (a (At Nom Top))
-            | AtProp    (a (At Nom Prop))
-            | AtNom     (a (At Nom Nom))
+data Spec a = AtTop     (a (At Top))
+            | AtProp    (a (At Prop))
+            | AtNom     (a (At Nom))
             --
-            | AtNegTop  (a (At Nom (Neg Top)))
-            | AtNegProp (a (At Nom (Neg Prop)))
-            | AtNegNom  (a (At Nom (Neg Nom)))
+            | AtNegTop  (a (At (Neg Top)))
+            | AtNegProp (a (At (Neg Prop)))
+            | AtNegNom  (a (At (Neg Nom)))
             --
-            | AtConj    (a (At Nom Conj))
-            | AtDisj    (a (At Nom Disj))
+            | AtConj    (a (At Conj))
+            | AtDisj    (a (At Disj))
             --
-            | AtDiamNom (a (At Nom (Diam Nom)))
-            | AtDiamF   (a (At Nom (Diam Opaque)))
-            | AtBoxF    (a (At Nom (Box Opaque)))
+            | AtDiamNom (a (At (Diam Nom)))
+            | AtDiamF   (a (At (Diam Opaque)))
+            | AtBoxF    (a (At (Box Opaque)))
             --
-            | AtDownF   (a (At Nom (Down Opaque)))
+            | AtDownF   (a (At (Down Opaque)))
 
 class Specializable a where
-  specialize:: a (At Nom t) -> Spec a
+  specialize:: a (At t) -> Spec a
 
--- Dani: por que no anda??
 instance Show (Spec a) where
     show AtTop{}     = "AtTop"
     show AtProp{}    = "AtProp"

@@ -3,7 +3,6 @@ module HyLo.Signature.Simple( SimpleSignature,
                               PropSymbol(..),
                               NomSymbol(..),
                               RelSymbol(..), inv,
-                              StateVar(..),
                               --
                               unit_tests )
 
@@ -28,23 +27,19 @@ instance Read PropSymbol where
     readPrec = do 'P' <- get; PropSymbol `liftM` readPrec
 
 
-newtype NomSymbol  = NomSymbol  Int deriving(Eq, Ord, Enum, Arbitrary)
+-- N will be used by the input file parser for unboundable nominals,
+-- X will be used for boundable nominals
+data NomSymbol = N Int | X Int
+               deriving (Eq, Ord)
 
 instance Show NomSymbol where
-    showsPrec _ (NomSymbol i) = ('N':) . shows i
+    showsPrec _ (N i) = ('N':) . shows i
+    showsPrec _ (X i) = ('X':) . shows i
+    
 
 instance Read NomSymbol where
-    readPrec = do 'N' <- get; NomSymbol `liftM` readPrec
-
-
-newtype StateVar   = StateVar   Int deriving(Eq, Ord, Enum, Arbitrary)
-
-instance Show StateVar where
-    showsPrec _ (StateVar i) = ('X':) . shows i
-
-instance Read StateVar where
-    readPrec = do 'X' <- get; StateVar `liftM` readPrec
-
+    readPrec = (do 'N' <- get; N `liftM` readPrec)
+           <++ (do 'X' <- get; X `liftM` readPrec)
 
 data RelSymbol =    RelSymbol Int
                | InvRelSymbol Int
@@ -67,6 +62,12 @@ instance IsRelSym RelSymbol where
 
 type SimpleSignature = Signature NomSymbol PropSymbol RelSymbol
 
+instance Arbitrary NomSymbol where
+    arbitrary = oneof [N `liftM` arbitrary, X `liftM` arbitrary]
+    --
+    coarbitrary (N i) = variant 0 . coarbitrary i
+    coarbitrary (X i) = variant 1 . coarbitrary i
+
 instance Arbitrary RelSymbol where
     arbitrary = oneof [RelSymbol`liftM` arbitrary,
                        InvRelSymbol `liftM` arbitrary]
@@ -81,9 +82,6 @@ prop_read_PropSymbol p = p == (read . show $ p)
 prop_read_NomSymbol  :: NomSymbol -> Bool
 prop_read_NomSymbol  i = i == (read . show $ i)
 
-prop_read_StateVar  :: StateVar -> Bool
-prop_read_StateVar   x = x == (read . show $ x)
-
 prop_read_RelSymbol  :: RelSymbol -> Bool
 prop_read_RelSymbol  r = r == (read . show $ r)
 
@@ -91,6 +89,5 @@ unit_tests :: UnitTest
 unit_tests = [
     ("read/show - PropSymbol", runTest prop_read_PropSymbol),
     ("read/show - NomSymbol",  runTest prop_read_NomSymbol),
-    ("read/show - StateVar",   runTest prop_read_StateVar),
     ("read/show - RelSymbol",  runTest prop_read_RelSymbol)
   ]

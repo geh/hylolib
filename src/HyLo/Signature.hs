@@ -6,7 +6,7 @@ module HyLo.Signature( Signature, emptySignature, buildSignature,
                        merge, commonSig,
                        relSymbols, propSymbols, nomSymbols,
                        isSubsignatureOf,
-                       HasSignature(..), HasVariables(..),
+                       HasSignature(..),
                        IsRelSym(..), hasInv,
                        --
                        unit_tests )
@@ -88,9 +88,6 @@ instance HasSignature (Signature n p r) n p r where
 instance (Ord n, Ord p, Ord r) => Monoid (Signature n p r) where
     mempty  = emptySignature
     mappend = merge
-
-class HasVariables a v | a -> v where
-    getVariables :: a -> Set v
 
 class Ord r => IsRelSym r where
     invRel :: r -> Maybe r

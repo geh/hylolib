@@ -1,12 +1,11 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
 module HyLo.Model ( Model, worlds, succs, valP, valN,
-                    model, equiv, expand, setSignature,
+                    model, equiv, expand, setSignature, (??),
                     removeWorld, removeWorlds,
                     namesOf, propsOf,
-                    Valuation, newVal, (!!), (??),
                     ModelsRel(..), (|/=),
                     --
-                    modelFor, valuationFor, worldOf, iff,
+                    modelFor, worldOf, iff,
                     unit_tests
 )
 
@@ -17,7 +16,7 @@ import Prelude hiding ( (!!) )
 import Test.QuickCheck     ( Arbitrary(..), Gen, Property,
                              elements, forAll, (==>) )
 import HyLo.Test           ( UnitTest, runTest )
-import Control.Monad       ( liftM, liftM2, filterM )
+import Control.Monad       ( filterM )
 import Control.Applicative ( (<$>) )
 
 import Data.Maybe ( fromMaybe, catMaybes )
@@ -36,15 +35,15 @@ import Text.ParserCombinators.ReadPrec ( lift )
 import Text.ParserCombinators.ReadP ( string )
 
 import HyLo.Signature ( Signature,
-                        HasSignature(..), HasVariables, IsRelSym(invRel),
+                        HasSignature(..), IsRelSym(invRel),
                         nomSymbols, propSymbols, relSymbols, merge )
 
-import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol, StateVar, inv )
+import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol, inv )
 
 import HyLo.Formula ( Formula(..) )
 import qualified HyLo.Formula as F
 
-import HyLo.Formula.NNF ( At, Nom )
+import HyLo.Formula.NNF ( At )
 import qualified HyLo.Formula.NNF as NNF
 
 data Model w n p r = Model{worlds :: Set w,
@@ -136,72 +135,56 @@ removeWorlds ws m = m'
                  sig    = sig m}
 
 
-data Valuation v w = Valuation (Map v w) w deriving ( Read, Show )
-
-newVal :: a -> Valuation var a
-newVal = Valuation Map.empty
-
-(!!) :: Ord v => Valuation v w-> v -> w
-(Valuation v def) !! x = Map.findWithDefault def x v
-
-(??) :: Ord v => Valuation v w -> (v, w) -> Valuation v w
-(Valuation v def) ?? (x,a) = Valuation (Map.insert x a v) def
+-- TODO: Make it O(log applications) instead O(applications)
+(??) :: Eq n => Model w n p r -> (n, w) -> Model w n p r
+m ?? (x,a) = m{valN = \n -> if n == x then a else valN m n}
 
 infix 9 |=, |/=
 
-class ModelsRel m f n p r v | m -> n, m -> p, m -> r, m -> v,
-                              f -> n, f -> p, f -> r, f -> v where
+class ModelsRel m f n p r | m -> n, m -> p, m -> r, f -> n, f -> p, f -> r where
     (|=) :: m -> f -> Bool
 
-(|/=) :: ModelsRel m f n p r v => m -> f -> Bool
+(|/=) :: ModelsRel m f n p r => m -> f -> Bool
 m |/= f = not (m |= f)
 
-instance (Ord w, Ord n, Ord p, Ord r, Ord v)
-      => ModelsRel (Model w n p r, Valuation v w, w)
-                   (F.Formula n p r v)
-                   n p r v where
-    (m,_,w) |= _ | not (w `Set.member` worlds m) = False
+instance (Ord w, Ord n, Ord p, Ord r)
+      => ModelsRel (Model w n p r, w) (F.Formula n p r) n p r where
+    (m,w) |= _ | not (w `Set.member` worlds m) = False
     --
-    (_,_,_) |= Top          = True
-    (_,_,_) |= Bot          = False
+    (_,_) |= Top          = True
+    (_,_) |= Bot          = False
     --
-    (m,_,w) |= (Prop p)     = w `Set.member` (valP m p)
-    (m,_,w) |= (Nom  n)     = w == (valN m n)
-    (_,g,w) |= (SVar x)     = w == g !! x
+    (m,w) |= (Prop p)     = w `Set.member` (valP m p)
+    (m,w) |= (Nom  n)     = w == (valN m n)
     --
-    (m,g,w) |= (Neg f)      = (m,g,w) |/= f
+    (m,w) |= (Neg f)      = (m,w) |/= f
     --
-    (m,g,w) |= (f1  :&: f2) = (m,g,w) |= f1  &&  (m,g,w) |= f2
-    (m,g,w) |= (f1  :|: f2) = (m,g,w) |= f1  ||  (m,g,w) |= f2
+    (m,w) |= (f1  :&: f2) = (m,w) |= f1  &&  (m,w) |= f2
+    (m,w) |= (f1  :|: f2) = (m,w) |= f1  ||  (m,w) |= f2
     --
-    (m,g,w) |= (f1 :-->:f2) = (m,g,w) |= (Neg f1 :|: f2)
-    (m,g,w) |= (f1:<-->:f2) = (m,g,w) |= f1 == (m,g,w) |= f2
+    (m,w) |= (f1 :-->:f2) = (m,w) |= (Neg f1 :|: f2)
+    (m,w) |= (f1:<-->:f2) = (m,w) |= f1 == (m,w) |= f2
     --
-    (m,g,w) |= (Diam r f)   = or  [(m,g,w') |= f | w' <- toList (succs m r w)]
-    (m,g,w) |= (Box  r f)   = and [(m,g,w') |= f | w' <- toList (succs m r w)]
+    (m,w) |= (Diam r f)   = or  [(m,w') |= f | w' <- toList (succs m r w)]
+    (m,w) |= (Box  r f)   = and [(m,w') |= f | w' <- toList (succs m r w)]
     --
-    (m,g,_) |= (At  n f)    = (m,g,valN m n) |= f
-    (m,g,_) |= (Atv x f)    = (m,g,g !! x)   |= f
+    (m,_) |= (At  n f)    = (m,valN m n) |= f
     --
-    (m,g,_) |= (E f)        = or  [(m,g,w') |= f | w' <- toList (worlds m)]
-    (m,g,_) |= (A f)        = and [(m,g,w') |= f | w' <- toList (worlds m)]
+    (m,_) |= (E f)        = or  [(m,w') |= f | w' <- toList (worlds m)]
+    (m,_) |= (A f)        = and [(m,w') |= f | w' <- toList (worlds m)]
     --
-    (m,g,w) |= (D f)        = or  [(m,g,w') |= f | w' <- toList (Set.delete w $ worlds m)]
-    (m,g,w) |= (B f)        = and [(m,g,w') |= f | w' <- toList (Set.delete w $ worlds m)]
+    (m,w) |= (D f)        = or  [(m,w') |= f | w' <- toList (Set.delete w $ worlds m)]
+    (m,w) |= (B f)        = and [(m,w') |= f | w' <- toList (Set.delete w $ worlds m)]
     --
-    (m,g,w) |= (Down x f)   = (m,g ?? (x,w),w) |= f
+    (m,w) |= (Down x f)   = (m ?? (x,w),w) |= f
 
-instance (Ord w, Ord n, Ord p, Ord r, Ord v)
-      => ModelsRel (Model w n p r, Valuation v w, w)
-                   (NNF.Formula n p r v f)
-                   n p r v where
-    (m,g,w) |= f = (m,g,w) |= NNF.unNNF f
+instance (Ord w, Ord n, Ord p, Ord r)
+      => ModelsRel (Model w n p r, w) (NNF.Formula n p r f) n p r where
+    (m,w) |= f = (m,w) |= NNF.unNNF f
 
-instance (Ord w, Ord n, Ord p, Ord r, Ord v)
-      => ModelsRel (Model w n p r, Valuation v w)
-                   (NNF.Formula n p r v (At Nom f))
-                   n p r v where
-    (m,g) |= f = (m,g,valN m i) |= NNF.subf f
+instance (Ord w, Ord n, Ord p, Ord r)
+      => ModelsRel (Model w n p r) (NNF.Formula n p r (At f)) n p r where
+    m |= f = (m, valN m i) |= NNF.subf f
           where i = NNF.symbol . NNF.label $ f
 
 
@@ -316,24 +299,11 @@ modelFor x =
                       (Map.fromList ns, w)
                       s
 
-instance (Arbitrary v, Arbitrary w, Ord v) => Arbitrary (Valuation v w) where
-    arbitrary = liftM2 Valuation arbitrary arbitrary
-    coarbitrary (Valuation m w) = coarbitrary m . coarbitrary w
-
-valuationFor :: (HasVariables a v, Arbitrary v, Ord v, Arbitrary w)
-             => Model w n p r
-             -> a
-             -> Gen (Valuation v w)
-valuationFor m _ = do def <- worldOf m
-                      vs  <- arbitrary
-                      vws <- mapM (\k -> (,) k `liftM` worldOf m) vs
-                      return $ Valuation (Map.fromList vws) def
-
 worldOf :: Model w n p r -> Gen w
 worldOf m = elements (Set.toList $ worlds m)
 
 type TestModel     = Model Int NomSymbol PropSymbol RelSymbol
-type TestFormula   = F.Formula NomSymbol PropSymbol RelSymbol StateVar
+type TestFormula   = F.Formula NomSymbol PropSymbol RelSymbol
 type TestSignature = Signature NomSymbol PropSymbol RelSymbol
 
 prop_equiv_ref :: TestModel -> Bool
@@ -344,26 +314,22 @@ prop_read_equiv m = (read . show $ m) `equiv` m
 
 prop_lem ::  TestFormula -> Property
 prop_lem f = forAll (modelFor f) $ \m ->
-                 forAll (valuationFor m f) $ \g ->
-                     forAll (worldOf m) $ \w -> (m,g,w) |= f || (m,g,w) |= Neg f
+               forAll (worldOf m) $ \w ->
+                 (m,w) |= f || (m,w) |= Neg f
 
 prop_neg :: TestModel ->  TestFormula -> Property
-prop_neg m f = forAll (valuationFor m f) $ \g ->
-                 forAll (worldOf m) $ \w -> (m,g,w) |/= f || (m,g,w) |/= Neg f
+prop_neg m f = forAll (worldOf m) $ \w ->
+                 (m,w) |/= f || (m,w) |/= Neg f
 
 prop_nnfPreservesSat :: TestFormula -> Property
-prop_nnfPreservesSat f =
-  forAll (modelFor f) $ \m ->
-    forAll (valuationFor m f) $ \g ->
-      forAll (worldOf m) $ \w ->
-        (m,g,w) |= f == (m,g,w) |= F.nnf f
+prop_nnfPreservesSat f = forAll (modelFor f) $ \m ->
+                           forAll (worldOf m) $ \w ->
+                             (m,w) |= f == (m,w) |= F.nnf f
 
 prop_expandDoesNotChangePrev :: TestFormula -> TestSignature -> Property
-prop_expandDoesNotChangePrev f s =
-    forAll (modelFor f) $ \m ->
-        forAll (valuationFor m f) $ \g ->
-            forAll (worldOf m) $ \w ->
-                (m, g, w) |= f == (expand s m, g, w) |= f
+prop_expandDoesNotChangePrev f s = forAll (modelFor f) $ \m ->
+                                     forAll (worldOf m) $ \w ->
+                                       (m,w) |= f == (expand s m,w) |= f
 
 prop_removeWorlds :: TestModel -> Property
 prop_removeWorlds m =
@@ -384,14 +350,9 @@ prop_axK r p q = mp_valid $ (Box r $ p :-->: q) :-->: (Box r p) :-->: (Box r q)
 prop_axKAt :: NomSymbol -> TestFormula -> TestFormula -> Property
 prop_axKAt i p q = mp_valid $ (At i $ p :-->: q) :-->: (At i p) :-->: (At i q)
 
-prop_axKAtv :: StateVar -> TestFormula -> TestFormula -> Property
-prop_axKAtv x p q = mp_valid $ (Atv x $ p :-->: q) :-->:
-                               (Atv x p) :-->: (Atv x q)
-
-prop_axKDown :: StateVar -> TestFormula -> TestFormula -> Property
+prop_axKDown :: NomSymbol -> TestFormula -> TestFormula -> Property
 prop_axKDown x p q = mp_valid $ (Down x $ p :-->: q) :-->:
                                 (Down x p) :-->: (Down x q)
-
 
 prop_axKA:: TestFormula -> TestFormula -> Property
 prop_axKA p q = mp_valid $ (A $ p :-->: q) :-->: (A p) :-->: (A q)
@@ -406,10 +367,7 @@ prop_axDualBoxDiam r p = mp_valid $ (Box r p) :<-->: (Neg $ Diam r (Neg p))
 prop_axSelfDualAt :: NomSymbol -> TestFormula -> Property
 prop_axSelfDualAt i p = mp_valid $ (At i p) :<-->: (Neg $ At i (Neg p))
 
-prop_axSelfDualAtv :: StateVar -> TestFormula -> Property
-prop_axSelfDualAtv x p = mp_valid $ (Atv x p) :<-->: (Neg $ Atv x (Neg p))
-
-prop_axSelfDualDown :: StateVar -> TestFormula -> Property
+prop_axSelfDualDown :: NomSymbol -> TestFormula -> Property
 prop_axSelfDualDown x p = mp_valid $ (Down x p) :<-->: (Neg $ Down x (Neg p))
 
 prop_axDualAE :: TestFormula -> Property
@@ -423,9 +381,8 @@ prop_axPast r p = mp_valid $ (p :-->: (Box r $ Diam (inv r) p))
 
 mp_valid :: TestFormula -> Property
 mp_valid f = forAll (modelFor f) $ \m ->
-               forAll (valuationFor m f) $ \g ->
-                 forAll (worldOf m) $ \w ->
-                   (m,g,w) |= f
+               forAll (worldOf m) $ \w ->
+                  (m,w) |= f
 
 
 unit_tests :: UnitTest
@@ -439,13 +396,11 @@ unit_tests = [
     ("removeWorlds works",     runTest prop_removeWorlds),
     ("axiom K",                runTest prop_axK),
     ("axiom K@",               runTest prop_axKAt),
-    ("axiom K@x",              runTest prop_axKAtv),
     ("axiom KDown",            runTest prop_axKDown),
     ("axiom KA",               runTest prop_axKA),
     ("axiom KB",               runTest prop_axKB),
     ("axiom dual [] - <>",     runTest prop_axDualBoxDiam),
     ("axiom self-dual-@",      runTest prop_axSelfDualAt),
-    ("axiom self-dual-@x",     runTest prop_axSelfDualAtv),
     ("axiom self-dual-down",   runTest prop_axSelfDualDown),
     ("axiom dual A - E",       runTest prop_axDualAE),
     ("axiom dual B - D",       runTest prop_axDualBD),

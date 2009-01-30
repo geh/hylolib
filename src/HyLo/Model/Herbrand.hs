@@ -21,7 +21,7 @@ import HyLo.Formula.NNF ( At, Nom, Prop, Diam, Formula )
 
 import qualified HyLo.Formula.NNF as NNF
 
-import HyLo.Model ( Model, ModelsRel(..), Valuation, model, equiv )
+import HyLo.Model ( Model, ModelsRel(..), model, equiv )
 import qualified HyLo.Model as M
 
 import HyLo.Signature ( HasSignature(..), Signature, merge,
@@ -29,29 +29,27 @@ import HyLo.Signature ( HasSignature(..), Signature, merge,
 import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol )
 
 data HerbrandModel n p r where
-    H :: (Ord n, Ord p, Ord r, Ord v, Show v)
-      => Set (NNF.Formula n p r v (At Nom Nom))
-      -> Set (NNF.Formula n p r v (At Nom Prop))
-      -> Set (NNF.Formula n p r v (At Nom (Diam Nom)))
+    H :: (Ord n, Ord p, Ord r)
+      => Set (NNF.Formula n p r (At Nom))
+      -> Set (NNF.Formula n p r (At Prop))
+      -> Set (NNF.Formula n p r (At (Diam Nom)))
       -> Maybe (Signature n p r)
       -> HerbrandModel n p r
 
-herbrand :: (Ord n, Ord p, Ord r, Ord v, Show v)
-         => Set (NNF.Formula n p r v (At Nom Nom))
-         -> Set (NNF.Formula n p r v (At Nom Prop))
-         -> Set (NNF.Formula n p r v (At Nom (Diam Nom)))
+herbrand :: (Ord n, Ord p, Ord r)
+         => Set (NNF.Formula n p r (At Nom))
+         -> Set (NNF.Formula n p r (At Prop))
+         -> Set (NNF.Formula n p r (At (Diam Nom)))
          -> HerbrandModel n p r
 herbrand es ps rs = H es ps rs Nothing
 
-instance (Ord r, Ord n, Ord p,
-          ModelsRel (Model n n p r, Valuation v n, n) f n p r v)
-      => ModelsRel (HerbrandModel n p r, Valuation v n, n) f n p r v where
-    (m,g,w) |= f = (inducedModel m, g, w) |= f
+instance (Ord r, Ord n, Ord p, ModelsRel (Model n n p r, n) f n p r)
+      => ModelsRel (HerbrandModel n p r, n) f n p r where
+    (m,w) |= f = (inducedModel m, w) |= f
 
-instance (Ord r, Ord n, Ord p,
-          ModelsRel (Model n n p r, Valuation v n)  f n p r v)
-      => ModelsRel (HerbrandModel n p r, Valuation v n) f n p r v where
-    (m,g) |= f = (inducedModel m, g) |= f
+instance (Ord r, Ord n, Ord p, ModelsRel (Model n n p r)  f n p r)
+      => ModelsRel (HerbrandModel n p r) f n p r where
+    m |= f = (inducedModel m) |= f
 
 instance (Ord r, Ord n, Ord p) => HasSignature (HerbrandModel n p r) n p r where
     getSignature = getSignature . inducedModel
@@ -67,7 +65,7 @@ inducedModel (H es ps rs expS) = model w rel vp vn s
           w   = Set.map vn (nomSymbols s)
 
 setSig :: (Ord n, Ord p, Ord r)
-       => Set (NNF.Formula n p r v (At Nom f)) -> Signature n p r
+       => Set (NNF.Formula n p r (At f)) -> Signature n p r
 setSig = foldMap getSignature
 
 expand :: (Ord n, Ord p, Ord r)
@@ -89,7 +87,7 @@ removeWorld n (H ns ps rs s) = H ns' ps' rs' (Just $ delNomFromSig n s')
                                 setSig pout `merge`
                                 setSig rout
 
-hasNom :: (Ord n, Ord p, Ord r) => n -> NNF.Formula n p r v f -> Bool
+hasNom :: (Ord n, Ord p, Ord r) => n -> NNF.Formula n p r f -> Bool
 hasNom n =  (n `Set.member`) . nomSymbols . getSignature
 
 newtype MF a = MF{unMF :: Map a a} deriving Show
@@ -119,7 +117,7 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r, Ord n, Ord p, Ord r)
                    ps <- arbitrary
                    rs <- arbitrary
                    s  <- arbitrary
-                   return $ H (es :: SetF n p r (At Nom Nom)) ps rs s
+                   return $ H (es :: SetF n p r (At Nom)) ps rs s
     coarbitrary (H es ps rs s) = coarbitrary (Set.size es) .
                                  coarbitrary (Set.size ps) .
                                  coarbitrary (Set.size rs) .
@@ -132,7 +130,7 @@ instance (Read n, Read p, Read r, Ord n, Ord p, Ord r)
       => Read (HerbrandModel n p r) where
     readPrec = do 'H' <- get
                   blanks
-                  ns <- readPrec :: ReadPrec (SetF n p r (At Nom Nom))
+                  ns <- readPrec :: ReadPrec (SetF n p r (At Nom))
                   blanks
                   ps <- readPrec
                   blanks
@@ -143,18 +141,17 @@ instance (Read n, Read p, Read r, Ord n, Ord p, Ord r)
         where blanks = lift skipSpaces
 
 
-type SetF n p r f = Set (NNF.Formula n p r () f)
+type SetF n p r f = Set (NNF.Formula n p r f)
 
 type TestHerbrandModel = HerbrandModel NomSymbol PropSymbol RelSymbol
 
-prop_sets_are_true :: SetF NomSymbol PropSymbol RelSymbol (At Nom Nom)
-                   -> SetF NomSymbol PropSymbol RelSymbol (At Nom Prop)
-                   -> SetF NomSymbol PropSymbol RelSymbol (At Nom (Diam Nom))
-                   -> Valuation () NomSymbol
+prop_sets_are_true :: SetF NomSymbol PropSymbol RelSymbol (At Nom)
+                   -> SetF NomSymbol PropSymbol RelSymbol (At Prop)
+                   -> SetF NomSymbol PropSymbol RelSymbol (At (Diam Nom))
                    -> Bool
-prop_sets_are_true es ps rs g = and $ [(m,g) |= f | f <- Set.toList es] ++
-                                      [(m,g) |= f | f <- Set.toList ps] ++
-                                      [(m,g) |= f | f <- Set.toList rs]
+prop_sets_are_true es ps rs = and $ [m |= f | f <- Set.toList es] ++
+                                    [m |= f | f <- Set.toList ps] ++
+                                    [m |= f | f <- Set.toList rs]
     where m = herbrand es ps rs
 
 prop_expandAlmostCommutes :: TestHerbrandModel
