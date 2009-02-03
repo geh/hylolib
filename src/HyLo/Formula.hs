@@ -1,6 +1,6 @@
 {-# OPTIONS_GHC -fglasgow-exts #-}
 module HyLo.Formula(Formula(..), nnf,
-                    composeFold, composeFoldM, composeMap, composeMapM,
+                    composeFold, composeFoldM, composeMap, composeMapM, onShape,
                     mapSig, freeVars, boundVars,
                     --
                     TestFormula, metap_read_Formula, unit_tests)
@@ -25,6 +25,7 @@ import Text.ParserCombinators.ReadPrec ( ReadPrec, (<++), choice,
 import qualified Data.List as List
 
 import Data.Generics.PlateDirect
+import qualified Data.Generics.UniplateStr as Uniplate
 
 import HyLo.Signature ( HasSignature(..),
                         emptySignature, merge,
@@ -336,29 +337,38 @@ composeMapM baseCase g = \e -> case e of
     Down x f   -> Down x <$> (g f)
     f          -> baseCase f
 
+
+onShape :: (n -> n')
+        -> (p -> p')
+        -> (r -> r')
+        -> (Formula n p r -> Formula n' p' r')
+        -> (Formula n p r -> Formula n' p' r')
+onShape mn mp mr g = \e -> case e of
+    Top        -> Top
+    Bot        -> Bot
+    Prop p     -> Prop (mp p)
+    Nom  i     -> Nom  (mn i)
+    Neg f      -> Neg (g f)
+    l   :&:  r -> g l   :&:  g r
+    l   :|:  r -> g l   :|:  g r
+    l  :-->: r -> g l  :-->: g r
+    l :<-->: r -> g l :<-->: g r
+    Diam r f   -> Diam (mr r) (g f)
+    Box  r f   -> Box  (mr r) (g f)
+    At   i f   -> At  (mn i) (g f)
+    A f        -> A (g f)
+    E f        -> E (g f)
+    D f        -> D (g f)
+    B f        -> B (g f)
+    Down x f   -> Down (mn x) (g f)
+
+
 mapSig :: (n -> n')
        -> (p -> p')
        -> (r -> r')
        -> Formula n  p  r 
        -> Formula n' p' r'
-mapSig _  _  _   Top       = Top
-mapSig _  _  _   Bot       = Bot
-mapSig _  mp _  (Prop p)   = Prop $ mp p
-mapSig mn _  _  (Nom  i)   = Nom  $ mn i
-mapSig mn mp mr (Neg f)    = Neg  $ mapSig mn mp mr f
-mapSig mn mp mr (f :&: g)  = mapSig mn mp mr f  :&: mapSig mn mp mr g
-mapSig mn mp mr (f :|: g)  = mapSig mn mp mr f  :|: mapSig mn mp mr g
-mapSig mn mp mr (f:-->:g)  = mapSig mn mp mr f :-->:mapSig mn mp mr g
-mapSig mn mp mr (f:<-->:g) = mapSig mn mp mr f:<-->:mapSig mn mp mr g
-mapSig mn mp mr (Diam r f) = Diam (mr r) $ mapSig mn mp mr f
-mapSig mn mp mr (Box  r f) = Box  (mr r) $ mapSig mn mp mr f
-mapSig mn mp mr (At   i f) = At   (mn i) $ mapSig mn mp mr f
-mapSig mn mp mr (A f)      = A $ mapSig mn mp mr f
-mapSig mn mp mr (E f)      = E $ mapSig mn mp mr f
-mapSig mn mp mr (D f)      = D $ mapSig mn mp mr f
-mapSig mn mp mr (B f)      = B $ mapSig mn mp mr f
-mapSig mn mp mr (Down x f) = Down (mn x) $ mapSig mn mp mr f
-
+mapSig mn mp mr = onShape mn mp mr (mapSig mn mp mr)
 
 freeVars :: Eq n => Formula n p r -> [n]
 freeVars (Nom i)    = [i]
@@ -437,7 +447,8 @@ prop_read :: TestFormula  -> Bool
 prop_read = metap_read_Formula
 
 prop_composeMapId :: TestFormula -> Bool
-prop_composeMapId f = composeMap id id f == f
+prop_composeMapId f = keep f == f
+    where keep = composeMap id keep
 
 prop_composeMapMIdent :: (TestFormula -> TestFormula)
                       -> (TestFormula -> TestFormula)
@@ -447,6 +458,15 @@ prop_composeMapMIdent bc g f = composeMap bc g f ==
                                 runIdentity (composeMapM bc' g' f)
     where bc' = return . bc
           g'  = return . g
+
+prop_onShape :: TestFormula
+             -> (NomSymbol  -> NomSymbol)
+             -> (PropSymbol -> PropSymbol)
+             -> (RelSymbol  -> RelSymbol)
+             -> Bool
+prop_onShape f mn mp mr = shape f == shape (trans f) 
+    where trans = onShape mn mp mr trans
+          shape = mapSig (const ()) (const ()) (const ())
 
 prop_composeFoldMIdent :: Int
                        -> (Int -> Int -> Int)
@@ -477,6 +497,7 @@ unit_tests = [("read/show",             runTest prop_read),
               ("composeMap id",         runTest prop_composeMapId),
               ("composeMapM Identity",  runTest prop_composeMapMIdent),
               ("composeFoldM Identity", runTest prop_composeFoldMIdent),
+              ("onShape shape",         runTest prop_onShape),
               ("mapSigId id",           runTest prop_mapSigId),
               ("uniplate id",           runTest prop_uniplateId),
               ("uniplate replacement",  runTest prop_uniplateRepl)]
