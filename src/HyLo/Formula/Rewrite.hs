@@ -32,7 +32,25 @@ instance Read prop => Read (Rewr prop) where
     readPrec = RP.choice [do 'O' <- RP.get; Orig `liftM` readPrec,
                           do RP.lift (string "RW_"); Rewr `liftM` readPrec]
 
-type RewrFormula n p r = Formula n (Rewr p) r
+wrapProps :: Formula n p r -> Formula n (Rewr p) r
+wrapProps = mapSig id Orig id
+
+data BndInfo nom = Free nom | Bound nom
+                 deriving (Eq, Ord, Read, Show)
+
+addBndInfo :: Eq n => Formula n p r -> Formula (BndInfo n) p r
+addBndInfo = go Free
+    where go bnd (Down i f) = Down (Bound i) $ go (record i bnd) f
+          go bnd f          = onShape bnd id id (go bnd) f
+          --
+          record i bnd = \n -> if n == i then Bound i else bnd n
+
+removeBndInfo :: Formula (BndInfo n) p r -> Formula n p r
+removeBndInfo = mapSig unBnd id id
+    where unBnd (Free  i) = i
+          unBnd (Bound i) = i
+
+type RewrFormula n p r = Formula (BndInfo n) (Rewr p) r
 
 type Rewriter p = State [Rewr p]
 
@@ -40,8 +58,10 @@ runRewriter :: Rewriter p a -> a
 runRewriter r = evalState r new_props
   where new_props = map Rewr [0..]
 
-pnf :: [Formula n p r] -> [Formula n (Rewr p) r]
-pnf = runRewriter . fmap concat . mapM (toPNF . toRewrFormula . listerize . nnf)
+pnf :: Eq n => [Formula n p r] -> [Formula n (Rewr p) r]
+pnf = runRewriter
+    . fmap (map removeBndInfo . concat)
+    . mapM (toPNF . addBndInfo . wrapProps . listerize . nnf)
 
 freshProp :: Rewriter p (RewrFormula n p r)
 freshProp = do (p:ps) <- get
@@ -58,11 +78,9 @@ freshProp = do (p:ps) <- get
 --   - if dwn x psi is a subformula of phi, psi is a clause
 --
 --     where + a global formula is one of the form Glphi where Gl is one of:
---               * @i (but @x is not a global op!)
+--               * @i (but @x, with x not free, is not a global op!)
 --               * [U], aka A, the universal modality
 --               * <U>, aka E, the existential modality
---               * [D], aka D, the difference modality
---               * <B>, aka B, the dual (existential) difference modality
 --           + a     clause is a disjunction of literals,
 --           + a neg-clause is a conjuntion of literals
 --           + a literal is either:
@@ -73,9 +91,6 @@ freshProp = do (p:ps) <- get
 --               * a <>-formula
 --
 -- Observation: PNF implies NNF
-
-toRewrFormula :: Formula n p r -> RewrFormula n p r
-toRewrFormula = mapSig id Orig id
 
 listerize :: Formula n p r -> Formula n p r
 listerize (f :|: g) = orify  . concatMap (orList  . listerize) $ [f,g]
@@ -115,7 +130,7 @@ removeDisCon fs = mk_result `fmap` mapM (\_ -> freshProp) conjs
 -- Returns an equisatisfiable list of clauses where:
 --   - m has been pushed inwards as much as possible
 --   - global formulas were poped outside the m-formulas
-addModalOp :: Modality n (Rewr p) r
+addModalOp :: RewrModality n p r
            -> [RewrFormula n p r]
            -> Rewriter p [RewrFormula n p r]
 addModalOp m fs = case (isABox m, isADia m) of
@@ -128,7 +143,7 @@ addModalOp m fs = case (isABox m, isADia m) of
 -- Expects a modality m (a box, not self-dual) and a _clause_ c.
 -- Returns a clause equivalent to prefixing m to c, without global formulas
 -- under the scope of m
-addBoxToCl :: Modality n (Rewr p) r -> RewrFormula n p r -> RewrFormula n p r
+addBoxToCl :: RewrModality n p r -> RewrFormula n p r -> RewrFormula n p r
 addBoxToCl m = orify . addBoxToF . partition isGlobalF . orList
     where addBoxToF (globals, locals) = (apply m $ orify locals) : globals
 
@@ -137,7 +152,7 @@ addBoxToCl m = orify . addBoxToF . partition isGlobalF . orList
 -- under the scope of m
 --
 -- Observe that this function is only used on a self-dual m
-addDiaToCl :: Modality n (Rewr p) r -> RewrFormula n p r -> RewrFormula n p r
+addDiaToCl :: RewrModality n p r -> RewrFormula n p r -> RewrFormula n p r
 addDiaToCl m = orify . addDiaToF . partition isGlobalF . orList
     where addDiaToF (globals, locals) = globals ++ map (apply m) locals
 
@@ -145,7 +160,7 @@ addDiaToCl m = orify . addDiaToF . partition isGlobalF . orList
 -- Returns a list of clauses that is equisatisfiable with m^l,
 -- m is only in front of a neg-clause, no global formula is under the
 -- scope of m
-addDiaRemoveDis :: Modality n (Rewr p) r
+addDiaRemoveDis :: RewrModality n p r
                 -> [RewrFormula n p r]
                 -> Rewriter p [RewrFormula n p r]
 addDiaRemoveDis m l = mk_res `fmap` mapM (\_ -> freshProp) disjs
@@ -195,7 +210,7 @@ isAtomic (Prop _) = True
 isAtomic (Neg f)  = isAtomic f
 isAtomic _        = False
 
-isGlobalF :: Formula n p r -> Bool
+isGlobalF :: RewrFormula n p r -> Bool
 isGlobalF  = maybe False (isGlobal . fst) . modality
 
 data Modality n p r = M_Box r | M_Dia  r
@@ -203,6 +218,8 @@ data Modality n p r = M_Box r | M_Dia  r
                     | M_D     | M_B
                     | M_At   n
                     | M_Down n
+
+type RewrModality n p r = Modality (BndInfo n) (Rewr p) r
 
 isABox :: Modality n p r -> Bool
 isABox M_Box {} = True
@@ -217,11 +234,14 @@ isADia M_At  {} = True
 isADia M_Down{} = True
 isADia m        = not $ isABox m
 
-isGlobal :: Modality n p r -> Bool
-isGlobal M_Box {} = False
-isGlobal M_Dia {} = False
-isGlobal M_Down{} = False
-isGlobal _        = True
+isGlobal :: Modality (BndInfo n) p r -> Bool
+isGlobal M_Box {}         = False
+isGlobal M_Dia {}         = False
+isGlobal M_Down{}         = False
+isGlobal (M_At (Bound _)) = False
+isGlobal M_D{}            = False
+isGlobal M_B{}            = False
+isGlobal _                = True
 
 apply :: Modality n p r -> Formula n p r -> Formula n p r
 apply (M_Box  r) = Box  r
@@ -313,12 +333,22 @@ prop_simplifyIsSound f = forAll (modelFor f) $ \m ->
                               (m,w) |= f `iff` (m,w) |= f'
     where f' = simplify f
 
+prop_addBndInfo :: TestFormula -> Bool
+prop_addBndInfo f = null [i | Free  i <- boundVars f'] &&
+                    null [i | Bound i <- freeVars  f']
+    where f' = addBndInfo f
+
+prop_removeBndInfo :: TestFormula -> Bool
+prop_removeBndInfo f = f == (removeBndInfo $ addBndInfo f)
+
 -- these properties are assumed to hold by the rewritings
 precond_topBotSmall :: TestFormula -> Property
 precond_topBotSmall f = not (f `elem` [Top,Bot]) ==> (f > Top && f > Bot)
 
 unit_tests :: UnitTest
-unit_tests = [("read/show Rewr",         runTest prop_read_Rewr),
-              ("read/show Rewr Rewr",    runTest prop_read_RewrRewr),
-              ("simplify is sound",      runTest prop_simplifyIsSound),
-              ("precond: top-bot small", runTest precond_topBotSmall)]
+unit_tests = [("read/show Rewr",            runTest prop_read_Rewr),
+              ("read/show Rewr Rewr",       runTest prop_read_RewrRewr),
+              ("simplify is sound",         runTest prop_simplifyIsSound),
+              ("addBndInfo binds ok",       runTest prop_addBndInfo),
+              ("rmBndInfo.addBndInfo ==id", runTest prop_removeBndInfo),
+              ("precond: top-bot small",    runTest precond_topBotSmall)]
