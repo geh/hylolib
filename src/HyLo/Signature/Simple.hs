@@ -35,7 +35,7 @@ data NomSymbol = N Int | X Int
 instance Show NomSymbol where
     showsPrec _ (N i) = ('N':) . shows i
     showsPrec _ (X i) = ('X':) . shows i
-    
+
 
 instance Read NomSymbol where
     readPrec = (do 'N' <- get; N `liftM` readPrec)

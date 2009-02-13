@@ -3,6 +3,7 @@ module HyLo.Signature( Signature, emptySignature, buildSignature,
                        addNomToSig,  delNomFromSig,
                        addPropToSig, delPropFromSig,
                        addRelToSig,  delRelFromSig,
+                       isNomInSig, isPropInSig, isRelInSig,
                        merge, commonSig,
                        relSymbols, propSymbols, nomSymbols,
                        isSubsignatureOf,
@@ -54,6 +55,15 @@ addRelToSig r (Sig ns ps rs) = Sig ns ps (Set.insert r rs)
 
 delRelFromSig :: Ord r => r -> Signature n p r -> Signature n p r
 delRelFromSig r (Sig ns ps rs) = Sig ns ps (Set.delete r rs)
+
+isNomInSig :: Ord n => n -> Signature n p r -> Bool
+isNomInSig n (Sig ns _ _) = Set.member n ns
+
+isPropInSig :: Ord p => p -> Signature n p r -> Bool
+isPropInSig p (Sig _ ps _) = Set.member p ps
+
+isRelInSig :: Ord r => r -> Signature n p r -> Bool
+isRelInSig r (Sig _ _ rs) = Set.member r rs
 
 merge :: (Ord n, Ord p, Ord r)
       => Signature n p r

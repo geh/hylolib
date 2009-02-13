@@ -19,67 +19,238 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307,
 USA.
 -}
 
-module HyLo.InputFile.Parser ( parse )
+module HyLo.InputFile.Parser ( parse,
+                               initParseState,
+                               ParseState,
+                               QueryType,
+                               RelProperties,
+                               ParseOutput,
+                               relations, provers, theory, tasks)
 
 where
 
+import Control.Monad.State
+
 import HyLo.InputFile.Lexer ( Token(..), FilePos, line, col )
 
-import HyLo.Signature.Simple ( PropSymbol(..),
+import HyLo.Signature.String ( StringSignature,
+                               PropSymbol(..),
                                NomSymbol(..),
-                               RelSymbol(..) )
+                               RelSymbol(..))
+
+import HyLo.Signature ( Signature,
+                        emptySignature,
+                        addNomToSig,
+                        addPropToSig,
+                        addRelToSig,
+                        isNomInSig,
+                        isPropInSig,
+                        isRelInSig)
 
 -- since ghc 6.10, "Down" is defined in GHC.Exts, that is included
 -- (unqualified) in the parser. we need to use Formula.Down instead of
 -- simply Down to avoid ambiguities...
 import HyLo.Formula as Formula ( Formula(..) )
+
 }
 
 %name parse
 %tokentype { (Token, FilePos) }
+%monad { State ParseState }
 
 %token
-             begin           { (TokenBegin    , _) }
-             end             { (TokenEnd      , _) }
-             at              { (TokenAt       , _) }
-             colon           { (TokenColon    , _) }
-             down            { (TokenDown     , _) }
-             prop            { (TokenProp $$  , _) }
-             nom             { (TokenNom $$   , _) }
-             true            { (TokenTrue     , _) }
-             false           { (TokenFalse    , _) }
-             neg             { (TokenNeg      , _) }
-             and             { (TokenAnd      , _) }
-             or              { (TokenOr       , _) }
-             dimp            { (TokenDimp     , _) }
-             imp             { (TokenImp      , _) }
-             box             { (TokenBox $$   , _) }
-             ubox            { (TokenUBox     , _) }
-             dbox            { (TokenDBox     , _) }
-             dia             { (TokenDia $$   , _) }
-             udia            { (TokenUDia     , _) }
-             ddia            { (TokenDDia     , _) }
-             '('             { (TokenOB       , _) }
-             ')'             { (TokenCB       , _) }
-             ';'             { (TokenSC       , _) }
-             '.'             { (TokenDot      , _) }
+             signature       { (TokenSignature,    _) }
+             propositions    { (TokenPropositions, _) }
+             nominals        { (TokenNominals ,    _) }
+             relations       { (TokenRelations,    _) }
+
+             reflexive       { (TokenReflexive,    _) }
+             universal       { (TokenUniversal,    _) }
+             difference      { (TokenDifference,   _) }
+             transitive      { (TokenTransitive,   _) }
+             symmetric       { (TokenSymmetric,    _) }
+
+             inverseof       { (TokenInverseOf,    _) }
+             subsetof        { (TokenSubsetOf,     _) }
+             tclosureof      { (TokenTClosureOf   ,_) }
+             trclosureof     { (TokenTRClosureOf,  _) }
+
+             automatic       { (TokenAutomatic,    _) }
+
+             proverparameters { (TokenProverParameters, _) }
+             prover          { (TokenProver,       _) }
+
+             theory          { (TokenTheory,       _) }
+             query           { (TokenQuery,        _) }
+             valid           { (TokenValid,        _) }
+             satisfiable     { (TokenSatisfiable,  _) }
+             variable        { (TokenVariable $$,  _) }
+             label           { (TokenLabel $$,     _) }
+             file            { (TokenFile $$,      _) }
+             at              { (TokenAt       ,    _) }
+             ':'             { (TokenColon    ,    _) }
+             down            { (TokenDown     ,    _) }
+             prop            { (TokenProp $$  ,    _) }
+             nom             { (TokenNom $$   ,    _) }
+             true            { (TokenTrue     ,    _) }
+             false           { (TokenFalse    ,    _) }
+             neg             { (TokenNeg      ,    _) }
+             and             { (TokenAnd      ,    _) }
+             or              { (TokenOr       ,    _) }
+             dimp            { (TokenDimp     ,    _) }
+             imp             { (TokenImp      ,    _) }
+             box             { (TokenBox $$   ,    _) }
+             ubox            { (TokenUBox     ,    _) }
+             dbox            { (TokenDBox     ,    _) }
+             dia             { (TokenDia $$   ,    _) }
+             udia            { (TokenUDia     ,    _) }
+             ddia            { (TokenDDia     ,    _) }
+             '('             { (TokenOB       ,    _) }
+             ')'             { (TokenCB       ,    _) }
+             ';'             { (TokenSC       ,    _) }
+             '.'             { (TokenDot      ,    _) }
+             ','             { (TokenComma    ,    _) }
+             '{'             { (TokenOC       ,    _) }
+             '}'             { (TokenCC       ,    _) }
+             '<'             { (TokenODia     ,    _) }
+             '>'             { (TokenCDia     ,    _) }
+             '['             { (TokenOBox     ,    _) }
+             ']'             { (TokenCBox     ,    _) }
+             '='             { (TokenEqual    ,    _) }
 %right imp
 %right dimp
 %left or
 %left and
 %left box ubox dbox dia udia ddia neg
 %right down
-%right at
+%right at ':'
 
 %%
 
-Input :: { [Formula NomSymbol PropSymbol RelSymbol] }
+Input :: { ParseOutput }
+
 Input :
-  begin Formulas end               { $2 }
+  signature '{' AutomaticSignature '}'
+  ProverSpecific
+  Theory
+  Queries { PO{relations = [],
+               provers = $5,
+               theory = $6,
+               tasks =$7} }
+| signature '{' ContentSignature '}'
+  ProverSpecific
+  Theory
+  Queries { PO{relations = $3,
+               provers = $5,
+               theory = $6,
+               tasks =$7} }
+
+Variable :: {String}
+Variable :
+  variable  { $1 }
+| prop      { let PropSymbol x = $1 in x}
+| nom       { let NomSymbol x  = $1 in x}
+
+Theory :: { [Formula NomSymbol PropSymbol RelSymbol] }
+Theory :
+ theory '{' Formulas '}' { $3 }
+
+Queries :: { [InferenceTask] }
+Queries :
+  Query { [$1] }
+| Query Queries { $1:$2 }
+
+Query :: { InferenceTask }
+Query :
+  query '(' valid File ')' '{' Formulas '}'       { (Valid, $4, $7) }
+| query '(' satisfiable File ')' '{' Formulas '}' { (Satisfiable, $4, $7)}
+
+File :: { Maybe String }
+File :  { Nothing }
+| ',' file  { Just $2 }
+
+ProverSpecific :: { [ProverInfo] }
+ProverSpecific : { [] }
+| proverparameters '{' ProverList '}' { $3 }
+
+ProverList :: { [ProverInfo] }
+ProverList : { [] }
+| prover '(' Variable ')' '{' OptionsList '}' { [($3, $6)] }
+| prover '(' Variable ')' '{' OptionsList '}'  ProverList { ($3,$6):$8 }
+
+OptionsList :: { [(String,String)] }
+OptionsList : { [] }
+| Variable '=' Value { [($1,$3)]  }
+| Variable '=' Value ',' OptionsList { ($1,$3): $5 }
+
+Value :: { String }
+Value :
+  Variable { $1 }
+| label { $1 }
+| true { "true" }
+| false { "false" }
+
+AutomaticSignature :: {  }
+AutomaticSignature :
+ automatic
+ { % putType Automatic}
+
+ContentSignature :: { ([(RelSymbol, [RelProperties])]) }
+ContentSignature : {% return [] }
+| propositions
+  '{' VariableList '}' ContentSignature
+  { % getSig >>= \s -> putSig (foldr addPToSig s $3)
+             >>= \s -> putType NotAutomatic
+             >>= \s -> return $5}
+| nominals
+  '{' VariableList '}' ContentSignature
+  { % getSig >>= \s -> putSig (foldr addNToSig s $3)
+             >>= \s -> putType NotAutomatic
+             >>= \s -> return $5}
+| relations
+  '{' RelationList '}' ContentSignature
+  { % getSig >>= \s -> putSig (foldr (\o -> (let (RelSymbol x, _) = o in addRToSig x))  s $3)
+             >>= \s -> putType NotAutomatic
+             >>= \s -> return $5}
+
+
+RelationList :: { [RelInfo] }
+RelationList : { [] }
+| Variable { [(RelSymbol $1, [])] }
+| Variable ',' RelationList { (RelSymbol $1, []):$3 }
+| Variable ':' '{' RelPropertiesList '}' { [(RelSymbol $1, $4)] }
+| Variable ':' '{' RelPropertiesList '}' ',' RelationList { (RelSymbol $1 , $4):$7  }
+
+RelPropertiesList :: { [RelProperties] }
+RelPropertiesList : { [] }
+| UnaryRelProperty { [$1] }
+| BinaryRelProperty { [$1] }
+| UnaryRelProperty ',' RelPropertiesList { $1:$3 }
+| BinaryRelProperty ',' RelPropertiesList {  $1:$3 }
+
+UnaryRelProperty :: { RelProperties }
+UnaryRelProperty :
+  universal { Universal }
+| difference { Difference }
+| reflexive { Reflexive }
+| transitive { Transitive }
+| symmetric { Symmetric }
+
+BinaryRelProperty :: { RelProperties }
+BinaryRelProperty :
+  subsetof Variable { SubsetOf $ RelSymbol $2 }
+| inverseof Variable { InverseOf $ RelSymbol $2 }
+| tclosureof Variable { TClosureOf $ RelSymbol $2 }
+| trclosureof Variable { TRClosureOf $ RelSymbol $2 }
+
+VariableList :: { [String] }
+VariableList : { [] }
+| Variable { [$1] }
+| Variable ',' VariableList { $1:$3 }
 
 Formulas :: { [Formula NomSymbol PropSymbol RelSymbol] }
-Formulas :
-  Formula                          { [$1] }
+Formulas : { [] }
+| Formula                          { [$1] }
 | Formula ';' Formulas             { $1:$3 }
 
 
@@ -87,29 +258,183 @@ Formula :: { Formula NomSymbol PropSymbol RelSymbol }
 Formula :
   true                             { Top          }
 | false                            { Bot          }
-| var                              { SVar $1      }
-| nom                              { Nom  $1      }
-| prop                             { Prop $1      }
+| nom
+  { % get >>= \s -> if (isAutomatic s)
+                    then return (Nom $1)
+                    else if (isNomInSig $1 (pSig s))
+                    then return (Nom $1)
+                    else (error $ (show $1) ++ " not in Sig as Nominal")}
+| prop
+  { % get >>= \s -> if (isAutomatic s)
+                    then return (Prop $1)
+                    else if (isPropInSig $1 (pSig s))
+                    then return (Prop $1)
+                    else (error $ (show $1) ++ " not in Sig as Prop")      }
+| variable
+  { % getSig >>= \s -> if (isNomInSig (NomSymbol $1) s)
+                       then return (Nom (NomSymbol $1))
+                       else if (isPropInSig (PropSymbol $1) s)
+                       then return (Prop (PropSymbol $1))
+                       else if (isRelInSig (RelSymbol $1) s)
+                       then error ($1 ++ " defined as Rel")
+                       else (error "Symbol not in Sig") }
 | dia    Formula                   { Diam $1 $2   }
 | udia   Formula                   { E $2         }
 | ddia   Formula                   { D $2         }
 | box    Formula                   { Box $1 $2    }
 | ubox Formula                     { A $2         }
 | dbox   Formula                   { B $2         }
+| '<' Rel '>' Formula
+  { % getSig >>= \s -> if (isRelInSig $2 s)
+                       then return (Diam $2 $4)
+                       else (error $ (show $2) ++ " not in Sig as Relation")}
+| '[' Rel ']' Formula
+  { % getSig >>= \s -> if (isRelInSig $2 s)
+                       then return (Box $2 $4)
+                       else (error $ (show $2) ++ " not in Sig as Relation")}
 | Formula dimp Formula             { $1 :<-->: $3 }
 | Formula imp Formula              { $1 :-->: $3  }
 | neg Formula                      { Neg $2       }
 | Formula and Formula              { $1 :&: $3    }
 | Formula or Formula               { $1 :|: $3    }
-| nom at Formula                   { At   $1 $3   }
-| at2 nom Formula %prec at         { At   $2 $3   }
-| var at Formula                   { Atv  $1 $3   }
-| at2 var Formula %prec at         { Atv  $2 $3   }
-| down '(' var  Formula ')'        { Formula.Down $3 $4   }
-| down var '.' Formula %prec down  { Formula.Down $2 $4   }
+| nom AtSymbol Formula
+  { % get >>= \s -> if (isAutomatic s)
+                    then return (At $1 $3)
+                    else if (isNomInSig $1 (pSig s))
+                    then return (At $1 $3)
+                    else (error $ (show $1) ++ " not defined as Nom in Sig")   }
+| PropVar AtSymbol Formula
+  { % getSig >>= \s -> if (isNomInSig $1 s)
+                       then return (At $1 $3)
+                       else (error $ (show $1) ++ " not defined as Nom in Sig")   }
+| down '(' nom Formula ')'
+  { % get >>= \s -> if (isAutomatic s)
+                    then return (Formula.Down $3 $4)
+                    else if (isNomInSig $3 (pSig s))
+                    then return (Formula.Down $3 $4)
+                    else (error $ (show $3) ++ " not defined as Nom in Sig")   }
+| down '(' PropVar Formula ')'
+  { % getSig >>= \s -> if (isNomInSig $3 s)
+                       then return (Formula.Down $3 $4)
+                       else (error $ (show $3) ++ " not defined as Nom in Sig")   }
+| down nom '.' Formula %prec down
+  { % get >>= \s -> if (isAutomatic s)
+                    then return (Formula.Down $2 $4)
+                    else if (isNomInSig $2 (pSig s))
+                    then return (Formula.Down $2 $4)
+                    else (error $ (show $2) ++ " not defined as Nom in Sig")  }
+| down PropVar '.' Formula %prec down
+  { % getSig >>= \s -> if (isNomInSig $2 s)
+                       then return (Formula.Down $2 $4)
+                       else (error $ (show $2) ++ " not defined as Nom in Sig")  }
 | '(' Formula ')'                  { $2           }
 
+Rel :: { RelSymbol }
+Rel :
+  prop     { let (PropSymbol l) = $1 in RelSymbol l }
+| nom      { let (NomSymbol l) = $1 in RelSymbol l }
+| variable { RelSymbol $1 }
+
+
+PropVar :: { NomSymbol }
+PropVar :
+  prop     { let (PropSymbol l) = $1 in NomSymbol l }
+| variable { NomSymbol $1 }
+
+AtSymbol :: {}
+AtSymbol :
+  ':' {}
+| at {}
+
 {
+data ParseOutput = PO{relations :: [RelInfo],
+                      provers   :: [ProverInfo],
+                      theory    :: [Formula NomSymbol PropSymbol RelSymbol],
+                      tasks     :: [InferenceTask]
+                     }
+
+type RelInfo = (RelSymbol,[RelProperties])
+type ProverInfo = (String, [(String,String)])
+type InferenceTask = (QueryType,
+                      Maybe String,
+                      [Formula NomSymbol PropSymbol RelSymbol])
+
+data RelProperties = Reflexive |
+                     Symmetric |
+                     Transitive |
+                     Universal |
+                     Difference |
+                     --
+                     InverseOf RelSymbol |
+                     SubsetOf RelSymbol |
+                     TClosureOf RelSymbol |
+                     TRClosureOf RelSymbol
+                     deriving (Eq)
+
+data QueryType = Valid | Satisfiable deriving (Eq)
+
+isValid s = (s == Valid)
+isSatisfiable s = (s == Satisfiable)
+
+data SignatureType = NotAutomatic | Automatic | NotSet deriving (Eq)
+
+type ParseState = (StringSignature,SignatureType)
+
+initParseState = (emptySignature, NotSet)
+
+pSig = fst
+pType = snd
+
+isAutomatic s = (pType s) == Automatic
+
+
+getSig :: State ParseState (StringSignature)
+getSig = do
+          state <- get
+          return (fst state)
+
+putSig :: StringSignature -> State ParseState ()
+putSig s = do
+            state <- get
+            put (s,snd state)
+
+getType :: State ParseState (SignatureType)
+getType = do
+           state <- get
+           return (snd state)
+
+putType :: SignatureType -> State ParseState ()
+putType t = do
+             state <- get
+             put (fst state, t)
+
+addPToSig l s =
+  if (isPropInSig (PropSymbol l) s)
+  then error $ l ++ "already declared as Prop"
+  else if (isNomInSig (NomSymbol l) s)
+  then error $ l ++ "already declared as Nom"
+  else if (isRelInSig (RelSymbol l) s)
+  then error $ l ++ "already declared as Rel"
+  else addPropToSig (PropSymbol l) s
+
+addNToSig l s =
+  if (isPropInSig (PropSymbol l) s)
+  then error $ l ++ " already declared as Prop"
+  else if (isNomInSig (NomSymbol l) s)
+  then error $ l ++ " already declared as Nom"
+  else if (isRelInSig (RelSymbol l) s)
+  then error $ l ++ " already declared as Rel"
+  else addNomToSig (NomSymbol l) s
+
+addRToSig l s =
+  if (isPropInSig (PropSymbol l) s)
+  then error $ l ++ " already declared as Prop"
+  else if (isNomInSig (NomSymbol l) s)
+  then error $ l ++ " already declared as Nom"
+  else if (isRelInSig (RelSymbol l) s)
+  then error $ l ++ " already declared as Rel"
+  else addRelToSig (RelSymbol l) s
+
 happyError :: [(Token, FilePos)] -> a
 happyError ((_, fp):_) = error ("Parse error near line " ++
                                    (show $ line fp) ++

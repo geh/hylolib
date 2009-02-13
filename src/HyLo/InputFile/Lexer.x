@@ -5,12 +5,14 @@ module HyLo.InputFile.Lexer (lexify, Token(..),
 
 where
 
+import Debug.Trace ( trace )
+
 import Data.Char ( isSpace )
 
-import HyLo.Signature.Simple ( PropSymbol(..),
+import HyLo.Signature.String ( PropSymbol(..),
                                NomSymbol(..),
-                               RelSymbol(..), inv,
-                               StateVar(..) )
+                               RelSymbol(..), inv
+                                )
 }
 
 %wrapper "posn"
@@ -18,6 +20,8 @@ import HyLo.Signature.Simple ( PropSymbol(..),
 $digit = [0-9]                  -- digits
 $alpha = [a-zA-Z]               -- alphabetic characters
 $alphaNum = [$alpha$digit]
+$alphaNumDotDash = [$alpha$digit\.\-\_]
+$alphaNumDotDashSlash = [$alpha$digit\.\-\_\\\/]
 
 @int = \-?$digit+
 @rel = [Rr]@int
@@ -25,57 +29,102 @@ $alphaNum = [$alpha$digit]
 hyloTokens :-
   $white+                   ;       -- strip whitspaces
   \%.*                      ;       -- strip comments
-  \{ (~\} | \n)* \}         ;       -- strip multiple line comments
 
-  signature                 { discardValue TokenSignature}
+  signature                  { discardValue TokenSignature }
+  propositions               { discardValue TokenPropositions }
+  nominals                   { discardValue TokenNominals }
 
-  begin                     { discardValue TokenBegin }
-  end                       { discardValue TokenEnd   }
+  relations                  { discardValue TokenRelations }
+  subsetof                   { discardValue TokenSubsetOf }
+  inverseof                  { discardValue TokenInverseOf }
+  tclosureof                 { discardValue TokenTClosureOf }
+  trclosureof                { discardValue TokenTRClosureOf }
 
-  true                      { discardValue TokenTrue  }
-  false                     { discardValue TokenFalse }
-  [Pp]@int                  { storeValue (TokenProp . prop  . tail) }
-  [Nn]@int                  { storeValue (TokenNom  . nom   . tail) }
+  reflexive                  { discardValue TokenReflexive }
+  universal                  { discardValue TokenUniversal }
+  difference                 { discardValue TokenDifference }
+  transitive                 { discardValue TokenTransitive }
+  symmetric                  { discardValue TokenSymmetric }
 
-  \<$white*@rel?$white*\>   { storeValue (TokenDia . rel . dropEnds) }
-  dia                       { discardValue (TokenDia defaultRel)     }
+  automatic                  { discardValue TokenAutomatic }
 
-  \<$white*\-@rel?$white*\> { storeValue (TokenDia . relI . tail . dropEnds) }
+  proverparameters           { discardValue TokenProverParameters }
+  prover                     { discardValue TokenProver }
 
-  \[$white*@rel?$white*\]   { storeValue (TokenBox . rel . dropEnds) }
-  box                       { discardValue (TokenBox defaultRel)     }
+  query                      { discardValue TokenQuery }
+  theory                     { discardValue TokenTheory }
+  valid\?                    { discardValue TokenValid }
+  satisfiable\?              { discardValue TokenSatisfiable }
 
-  \[$white*\-@rel?$white*\] { storeValue (TokenBox . relI . tail . dropEnds) }
 
-  \:                        { discardValue TokenColon  }
-  \@                        { discardValue TokenAt }
+  true                       { discardValue TokenTrue  }
+  false                      { discardValue TokenFalse }
+  [Pp]@int                   { storeValue (TokenProp . PropSymbol) }
+  [Nn]@int                   { storeValue (TokenNom . NomSymbol) }
 
-  A                         { discardValue TokenUBox }
-  E                         { discardValue TokenUDia }
+  \<$white*@rel?$white*\>    { storeValue (TokenDia . rel . dropEnds) }
+  dia                        { discardValue (TokenDia defaultRel)     }
 
-  D                         { discardValue TokenDDia }
-  B                         { discardValue TokenDBox }
+  \<$white*\-@rel?$white*\>  { storeValue (TokenDia . relI . tail . dropEnds) }
 
-  down                      { discardValue TokenDown }
+  \[$white*@rel?$white*\]    { storeValue (TokenBox . rel . dropEnds) }
+  box                        { discardValue (TokenBox defaultRel)     }
 
-  [v\|]                     { discardValue TokenOr   }
-  [&\^]                     { discardValue TokenAnd  }
-  [\!\-\~]                  { discardValue TokenNeg  }
-  "<-->"                    { discardValue TokenDimp }
-  "-->"                     { discardValue TokenImp  }
-  "->"                      { discardValue TokenImp  }
+  \[$white*\-@rel?$white*\]  { storeValue (TokenBox . relI . tail . dropEnds) }
 
-  "("                       { discardValue TokenOB }
-  ")"                       { discardValue TokenCB }
+  \:                         { discardValue TokenColon  }
+  \@                         { discardValue TokenAt }
 
-  \.                        { discardValue TokenDot }
-  \;                        { discardValue TokenSC }
+  A                          { discardValue TokenUBox }
+  E                          { discardValue TokenUDia }
 
+  D                          { discardValue TokenDDia }
+  B                          { discardValue TokenDBox }
+
+  down                       { discardValue TokenDown }
+
+  [v\|]                      { discardValue TokenOr   }
+  [&\^]                      { discardValue TokenAnd  }
+  [\!\-\~]                   { discardValue TokenNeg  }
+  "<-->"                     { discardValue TokenDimp }
+  "-->"                      { discardValue TokenImp  }
+  "->"                       { discardValue TokenImp  }
+
+  "("                        { discardValue TokenOB }
+  ")"                        { discardValue TokenCB }
+  "{"                        { discardValue TokenOC }
+  "}"                        { discardValue TokenCC }
+  "<"                        { discardValue TokenODia }
+  ">"                        { discardValue TokenCDia }
+  "["                        { discardValue TokenOBox }
+  "]"                        { discardValue TokenCBox }
+
+  \=                         { discardValue TokenEqual}
+  \.                         { discardValue TokenDot }
+  \;                         { discardValue TokenSC }
+  \,                         { discardValue TokenComma }
+  $alpha$alphaNumDotDash*    { storeValue TokenVariable }
+  $alphaNumDotDash+          { storeValue TokenLabel }
+  \"$alphaNumDotDashSlash*\" { storeValue TokenFile }
 {
 data Token = TokenSignature
-           | TokenBegin           | TokenEnd 
+           | TokenPropositions | TokenNominals
+           | TokenRelations
+             | TokenSubsetOf | TokenInverseOf
+             | TokenTClosureOf | TokenTRClosureOf
+             | TokenReflexive |TokenTransitive | TokenSymmetric
+             | TokenUniversal | TokenDifference
+           | TokenAutomatic
+           | TokenProverParameters | TokenProver
+           | TokenTheory | TokenQuery | TokenValid | TokenSatisfiable
+           | TokenOC | TokenCC
+           | TokenEqual
+           | TokenVariable String
+           | TokenLabel String
+           | TokenFile String
+           | TokenBegin           | TokenEnd
            | TokenTrue            | TokenFalse
-           | TokenProp PropSymbol | TokenNom NomSymbol  | TokenVar StateVar
+           | TokenProp PropSymbol | TokenNom NomSymbol
            | TokenNeg             | TokenAnd            | TokenOr
            | TokenAt              | TokenDown
            | TokenBox  RelSymbol  | TokenDia  RelSymbol
@@ -83,8 +132,9 @@ data Token = TokenSignature
            | TokenUBox            | TokenUDia
            | TokenDBox            | TokenDDia
            | TokenOB              | TokenCB
-           | TokenDot             | TokenSC             | TokenColon
-  deriving (Eq, Show, Read)
+           | TokenODia | TokenCDia | TokenOBox | TokenCBox
+           | TokenDot             | TokenSC             | TokenColon | TokenComma
+  deriving (Eq, Show)
 
 data FilePos = FP{line :: Int, col :: Int} deriving (Eq, Show)
 
@@ -106,12 +156,9 @@ discardValue   token alexPos _ = (token, makeFilePos alexPos)
 
 dropEnds = init . tail
 
-prop   = PropSymbol . read
-nom    = NomSymbol  . read
-var    = StateVar   . read
 rel  r
   | null r    = defaultRel
   | otherwise =  RelSymbol (read . tail . dropWhile isSpace $ r)
 relI   = inv . rel
-defaultRel = RelSymbol 1
+defaultRel = RelSymbol "1"
 }

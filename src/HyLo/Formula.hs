@@ -33,32 +33,30 @@ import HyLo.Signature ( HasSignature(..),
 
 import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol )
 
-data Formula n p r v = Top
-                     | Bot
-                     | Prop p
-                     | Nom  n
-                     | SVar v
-                     --
-                     | Neg  (Formula n p r v)
-                     --
-                     | (Formula n p r v)  :&:   (Formula n p r v)
-                     | (Formula n p r v)  :|:   (Formula n p r v)
-                     | (Formula n p r v) :-->:  (Formula n p r v)
-                     | (Formula n p r v) :<-->: (Formula n p r v)
-                     --
-                     | Diam r (Formula n p r v)
-                     | Box  r (Formula n p r v)
-                     --
-                     | At  n  (Formula n p r v)
-                     | Atv v  (Formula n p r v)
-                     --
-                     | A (Formula n p r v)
-                     | E (Formula n p r v)
-                     --
-                     | D (Formula n p r v)
-                     | B (Formula n p r v)
-                     --
-                     | Down v (Formula n p r v)
+data Formula n p r = Top
+                   | Bot
+                   | Prop p
+                   | Nom  n
+                   --
+                   | Neg  (Formula n p r)
+                   --
+                   | (Formula n p r)  :&:   (Formula n p r)
+                   | (Formula n p r)  :|:   (Formula n p r)
+                   | (Formula n p r) :-->:  (Formula n p r)
+                   | (Formula n p r) :<-->: (Formula n p r)
+                   --
+                   | Diam r (Formula n p r)
+                   | Box  r (Formula n p r)
+                   --
+                   | At  n  (Formula n p r)
+                   --
+                   | A (Formula n p r)
+                   | E (Formula n p r)
+                   --
+                   | D (Formula n p r)
+                   | B (Formula n p r)
+                   --
+                   | Down n (Formula n p r)
                        deriving(Eq, Ord)
 
 infixl 8 :&:, :|:
@@ -368,7 +366,7 @@ onShape mn mp mr g = \e -> case e of
 mapSig :: (n -> n')
        -> (p -> p')
        -> (r -> r')
-       -> Formula n  p  r 
+       -> Formula n  p  r
        -> Formula n' p' r'
 mapSig mn mp mr = onShape mn mp mr (mapSig mn mp mr)
 
@@ -466,7 +464,7 @@ prop_onShape :: TestFormula
              -> (PropSymbol -> PropSymbol)
              -> (RelSymbol  -> RelSymbol)
              -> Bool
-prop_onShape f mn mp mr = shape f == shape (trans f) 
+prop_onShape f mn mp mr = shape f == shape (trans f)
     where trans = onShape mn mp mr trans
           shape = mapSig (const ()) (const ()) (const ())
 
