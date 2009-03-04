@@ -1,7 +1,7 @@
 INPUTFILE =
    signature '{' (automatic | NOTAUTOMATIC) '}'
    [  proverparameters '{' (prover '(' PROVERNAME ')'
-                             '{' ATRIBUTEVALUELIST '}')* '}']
+                             '{' ATRIBUTEVALUELIST '}')+ '}']
    theory '{' FORMULALIST '}'
    (query '(' QUERYTYPE [, FILENAME ] ')' '{' FORMULALIST '}' )*
 

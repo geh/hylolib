@@ -28,9 +28,9 @@ $alphaNumDotDashSlash = [$alpha$digit\.\-\_\\\/]
 
 hyloTokens :-
   $white+                   ;       -- strip whitspaces
-  \%.*                      ;       -- strip comments
+--  \%.*                      ;       -- strip comments
 
-  signature                  { discardValue TokenSignature }
+  signature                  { discardValue TokenSignature -- SIGNATURE }
   propositions               { discardValue TokenPropositions }
   nominals                   { discardValue TokenNominals }
 

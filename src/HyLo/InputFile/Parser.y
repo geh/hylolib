@@ -128,22 +128,19 @@ import HyLo.Formula as Formula ( Formula(..) )
 %%
 
 Input :: { ParseOutput }
-
 Input :
-  signature '{' AutomaticSignature '}'
-  ProverSpecific
-  Theory
-  Queries { PO{relations = [],
-               provers = $5,
-               theory = $6,
-               tasks =$7} }
-| signature '{' ContentSignature '}'
+  signature '{' Signature '}'
   ProverSpecific
   Theory
   Queries { PO{relations = $3,
-               provers = $5,
-               theory = $6,
-               tasks =$7} }
+               provers   = $5,
+               theory    = $6,
+               tasks     = $7} }
+
+Signature :: { ([(RelSymbol, [RelProperties])]) }
+Signature :
+  AutomaticSignature { $1 }
+| ContentSignature { $1 }
 
 Variable :: {String}
 Variable :
@@ -156,8 +153,7 @@ Theory :
  theory '{' Formulas '}' { $3 }
 
 Queries :: { [InferenceTask] }
-Queries :
-  Query { [$1] }
+Queries : { [] }
 | Query Queries { $1:$2 }
 
 Query :: { InferenceTask }
@@ -175,7 +171,6 @@ ProverSpecific : { [] }
 
 ProverList :: { [ProverInfo] }
 ProverList : { [] }
-| prover '(' Variable ')' '{' OptionsList '}' { [($3, $6)] }
 | prover '(' Variable ')' '{' OptionsList '}'  ProverList { ($3,$6):$8 }
 
 OptionsList :: { [(String,String)] }
@@ -190,13 +185,14 @@ Value :
 | true { "true" }
 | false { "false" }
 
-AutomaticSignature :: {  }
+AutomaticSignature :: { ([(RelSymbol, [RelProperties])]) }
 AutomaticSignature :
  automatic
- { % putType Automatic}
+ { % putType Automatic >>= \s -> return []}
 
 ContentSignature :: { ([(RelSymbol, [RelProperties])]) }
-ContentSignature : {% return [] }
+ContentSignature :
+  {% putType NotAutomatic >>= \s -> return []}
 | propositions
   '{' VariableList '}' ContentSignature
   { % getSig >>= \s -> putSig (foldr addPToSig s $3)
@@ -351,7 +347,7 @@ data ParseOutput = PO{relations :: [RelInfo],
                       provers   :: [ProverInfo],
                       theory    :: [Formula NomSymbol PropSymbol RelSymbol],
                       tasks     :: [InferenceTask]
-                     }
+                     } deriving (Show)
 
 type RelInfo = (RelSymbol,[RelProperties])
 type ProverInfo = (String, [(String,String)])
@@ -369,9 +365,9 @@ data RelProperties = Reflexive |
                      SubsetOf RelSymbol |
                      TClosureOf RelSymbol |
                      TRClosureOf RelSymbol
-                     deriving (Eq)
+                     deriving (Eq, Show)
 
-data QueryType = Valid | Satisfiable deriving (Eq)
+data QueryType = Valid | Satisfiable deriving (Eq, Show)
 
 isValid s = (s == Valid)
 isSatisfiable s = (s == Satisfiable)

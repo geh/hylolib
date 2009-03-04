@@ -5,14 +5,16 @@ module HyLo.InputFile ( InputFile, parse, myparse, write,
 where
 
 import Control.Monad.State
-import HyLo.Signature ( Signature,
-                        emptySignature )
+-- import HyLo.Signature ( Signature,
+--                         emptySignature )
 
-import Test.QuickCheck ( Property, (==>) )
-import HyLo.Test       ( UnitTest, runTest )
+-- import Test.QuickCheck ( Property, (==>) )
+-- import HyLo.Test       ( UnitTest, runTest )
 
-import HyLo.Formula          ( Formula, mapSig, boundVars )
-import HyLo.Signature.String ( StringSignature, NomSymbol(..), PropSymbol, RelSymbol )
+import HyLo.Formula          ( Formula,
+--                               mapSig, boundVars
+                               )
+import HyLo.Signature.String ( NomSymbol(..), PropSymbol, RelSymbol )
 --import qualified HyLo.Signature.Simple as Simple ( NomSymbol(..) )
 
 import qualified HyLo.InputFile.Lexer  as L
