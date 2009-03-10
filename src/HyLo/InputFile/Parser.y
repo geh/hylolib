@@ -185,12 +185,12 @@ Value :
 | true { "true" }
 | false { "false" }
 
-AutomaticSignature :: { ([(RelSymbol, [RelProperties])]) }
+AutomaticSignature :: { [RelInfo] }
 AutomaticSignature :
  automatic
  { % putType Automatic >>= \s -> return []}
 
-ContentSignature :: { ([(RelSymbol, [RelProperties])]) }
+ContentSignature :: { [RelInfo] }
 ContentSignature :
   {% putType NotAutomatic >>= \s -> return []}
 | propositions
@@ -207,7 +207,7 @@ ContentSignature :
   '{' RelationList '}' ContentSignature
   { % getSig >>= \s -> putSig (foldr (\o -> (let (RelSymbol x, _) = o in addRToSig x))  s $3)
              >>= \s -> putType NotAutomatic
-             >>= \s -> return $5}
+             >>= \s -> return ($3++$5)}
 
 
 RelationList :: { [RelInfo] }
