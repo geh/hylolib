@@ -20,12 +20,14 @@ Library
                        uniplate >= 1.2, uniplate < 1.3
   Exposed-modules:     HyLo.Signature
                        HyLo.Signature.Simple
+                       HyLo.Signature.String
                        HyLo.Formula
                        HyLo.Formula.Rewrite
                        HyLo.Formula.NNF
                        HyLo.Formula.NNF.TypeLevel
                        HyLo.InputFile
-                       HyLo.InputFile.Lexer 
+                       HyLo.InputFile.Lexer
+                       HyLo.InputFile.Parser
                        HyLo.Model
                        HyLo.Model.Herbrand
                        HyLo.Model.PrettyPrint
@@ -35,7 +37,6 @@ Library
                        Data.EnumMap
                        Data.Map.Arbitrary
                        Data.Set.Arbitrary
-  Other-modules:       HyLo.InputFile.Parser
   Extensions:          GADTs
                        ScopedTypeVariables
                        MultiParamTypeClasses

@@ -22,9 +22,9 @@ USA.
 module HyLo.InputFile.Parser ( parse,
                                initParseState,
                                ParseState,
-                               QueryType,
-                               RelProperties,
-                               ParseOutput,
+                               QueryType(..),
+                               RelProperties(..),
+                               ParseOutput(..), RelInfo, ProverInfo,InferenceTask,
                                relations, provers, theory, tasks)
 
 where
