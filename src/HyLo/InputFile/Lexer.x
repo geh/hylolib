@@ -158,7 +158,7 @@ dropEnds = init . tail
 
 rel  r
   | null r    = defaultRel
-  | otherwise =  RelSymbol (read . tail . dropWhile isSpace $ r)
+  | otherwise =  RelSymbol r
 relI   = inv . rel
-defaultRel = RelSymbol "1"
+defaultRel = RelSymbol "R1"
 }
