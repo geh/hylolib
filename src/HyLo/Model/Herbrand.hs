@@ -49,7 +49,10 @@ instance (Ord r, Ord n, Ord p, ModelsRel (Model n n p r)  f n p r)
       => ModelsRel (HerbrandModel n p r) f n p r where
     m |= f = (inducedModel m) |= f
 
-instance (Ord r, Ord n, Ord p) => HasSignature (HerbrandModel n p r) n p r where
+instance (Ord r, Ord n, Ord p) => HasSignature (HerbrandModel n p r) where
+    type NomsOf  (HerbrandModel n p r) = n
+    type PropsOf (HerbrandModel n p r) = p
+    type RelsOf  (HerbrandModel n p r) = r
     getSignature = getSignature . inducedModel
 
 inducedModel :: (Ord r, Ord n, Ord p) => HerbrandModel n p r -> Model n n p r

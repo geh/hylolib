@@ -1,4 +1,3 @@
-{-# OPTIONS_GHC -fglasgow-exts #-}
 module HyLo.Model ( Model, worlds, succs, valP, valN,
                     model, equiv, expand, setSignature, (??),
                     removeWorld, removeWorlds,
@@ -49,7 +48,10 @@ data Model w n p r = Model{worlds :: Set w,
                            valN   :: n -> w,
                            sig     :: Signature n p r}
 
-instance HasSignature (Model w n p r) n p r where
+instance HasSignature (Model w n p r) where
+    type NomsOf  (Model w n p r) = n
+    type PropsOf (Model w n p r) = p
+    type RelsOf  (Model w n p r) = r
     getSignature = sig
 
 
@@ -270,9 +272,9 @@ infix 1 `iff`
 iff :: Bool -> Bool -> Bool
 iff = (==)
 
-modelFor :: (Ord n, IsRelSym r, Ord p, HasSignature x n p r)
+modelFor :: (HasSignature x,Ord (NomsOf x),IsRelSym (RelsOf x),Ord (PropsOf x))
          => x
-         -> Gen (Model Int n p r)
+         -> Gen (Model Int (NomsOf x) (PropsOf x) (RelsOf x))
 modelFor x =
     do (w,ws) <- arbitrary -- carrier set must be non empty
        let dom     =  w:ws

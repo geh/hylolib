@@ -1,4 +1,3 @@
-{-# OPTIONS_GHC -fglasgow-exts #-}
 module HyLo.Signature( Signature, emptySignature, buildSignature,
                        addNomToSig,  delNomFromSig,
                        addPropToSig, delPropFromSig,
@@ -89,10 +88,16 @@ isSubsignatureOf :: (Ord n, Ord p, Ord r)
                                                         pl `Set.isSubsetOf` pr,
                                                         rl `Set.isSubsetOf` rr]
 
-class HasSignature a n p r | a -> n, a -> p, a -> r where
-    getSignature :: a -> Signature n p r
+class HasSignature a where
+    type NomsOf a  :: *
+    type PropsOf a :: *
+    type RelsOf a  :: *
+    getSignature :: a -> Signature (NomsOf a) (PropsOf a) (RelsOf a)
 
-instance HasSignature (Signature n p r) n p r where
+instance HasSignature (Signature n p r) where
+    type NomsOf  (Signature n p r) = n
+    type PropsOf (Signature n p r) = p
+    type RelsOf  (Signature n p r) = r
     getSignature = id
 
 instance (Ord n, Ord p, Ord r) => Monoid (Signature n p r) where

@@ -1,4 +1,3 @@
-{-# OPTIONS_GHC -fglasgow-exts #-}
 module HyLo.Formula(Formula(..), nnf,
                     composeFold, composeFoldM, composeMap, composeMapM, onShape,
                     mapSig, freeVars, boundVars,
@@ -90,7 +89,11 @@ instance Uniplate (Formula n p r) where
     --
     uniplate (Down x f)     = plate Down |- x |* f
 
-instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r) n p r where
+instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r) where
+    type NomsOf  (Formula n p r) = n
+    type PropsOf (Formula n p r) = p
+    type RelsOf  (Formula n p r) = r
+    --
     getSignature  Top           = emptySignature
     getSignature  Bot           = emptySignature
     --
