@@ -11,7 +11,6 @@ import HyLo.Test ( TestResult(OK), UnitTest, ModuleName,
 import qualified HyLo.Signature        ( unit_tests )
 import qualified HyLo.Signature.Simple ( unit_tests )
 import qualified HyLo.Formula          ( unit_tests )
-import qualified HyLo.Formula.NNF      ( unit_tests )
 import qualified HyLo.InputFile        ( unit_tests )
 import qualified HyLo.Model            ( unit_tests )
 import qualified HyLo.Model.Herbrand   ( unit_tests )
@@ -21,7 +20,6 @@ all_tests = [
     ("HyLo.Signature",        HyLo.Signature.unit_tests),
     ("HyLo.Signature.Simple", HyLo.Signature.Simple.unit_tests),
     ("HyLo.Formula",          HyLo.Formula.unit_tests),
-    ("HyLo.Formula.NNF",      HyLo.Formula.NNF.unit_tests),
     ("HyLo.InputFile",        HyLo.InputFile.unit_tests),
     ("HyLo.Model",            HyLo.Model.unit_tests),
     ("HyLo.Model.Herbrand",   HyLo.Model.Herbrand.unit_tests)

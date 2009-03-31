@@ -43,9 +43,6 @@ import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol, inv )
 import HyLo.Formula ( Formula(..) )
 import qualified HyLo.Formula as F
 
-import HyLo.Formula.NNF ( At )
-import qualified HyLo.Formula.NNF as NNF
-
 data Model w n p r = Model{worlds :: Set w,
                            succs  :: r -> w -> Set w,
                            valP   :: p -> Set w,
@@ -179,14 +176,8 @@ instance (Ord w, Ord n, Ord p, Ord r)
     (m,w) |= (Down x f)   = (m ?? (x,w),w) |= f
 
 instance (Ord w, Ord n, Ord p, Ord r)
-      => ModelsRel (Model w n p r, w) (NNF.Formula n p r f) n p r where
-    (m,w) |= f = (m,w) |= NNF.unNNF f
-
-instance (Ord w, Ord n, Ord p, Ord r)
-      => ModelsRel (Model w n p r) (NNF.Formula n p r (At f)) n p r where
-    m |= f = (m, valN m i) |= NNF.subf f
-          where i = NNF.symbol . NNF.label $ f
-
+      => ModelsRel (Model w n p r) (F.Formula n p r) n p r where
+    m |= f = and [(m,w) |= f | w <- Set.toList $ worlds m]
 
 class RelRepr a r w | a -> r, a -> w where
     asSuccs :: a -> (r -> w -> Set w)

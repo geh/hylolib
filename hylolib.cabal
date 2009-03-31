@@ -23,8 +23,6 @@ Library
                        HyLo.Signature.String
                        HyLo.Formula
                        HyLo.Formula.Rewrite
-                       HyLo.Formula.NNF
-                       HyLo.Formula.NNF.TypeLevel
                        HyLo.InputFile
                        HyLo.InputFile.Lexer
                        HyLo.InputFile.Parser

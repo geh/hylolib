@@ -12,14 +12,12 @@ import qualified Data.Set as Set
 import Data.Map ( Map )
 import qualified Data.Map as Map
 
-import Data.Foldable ( foldMap, toList )
+import Data.Foldable ( Foldable, foldMap, toList )
 
-import Text.Read ( Read(..), ReadPrec, get, lift )
+import Text.Read ( Read(..), get, lift )
 import Text.ParserCombinators.ReadP ( skipSpaces )
 
-import HyLo.Formula.NNF ( At, Nom, Prop, Diam, Formula )
-
-import qualified HyLo.Formula.NNF as NNF
+import HyLo.Formula ( Formula(At, Nom, Prop, Diam) )
 
 import HyLo.Model ( Model, ModelsRel(..), model, equiv )
 import qualified HyLo.Model as M
@@ -30,16 +28,16 @@ import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol )
 
 data HerbrandModel n p r where
     H :: (Ord n, Ord p, Ord r)
-      => Set (NNF.Formula n p r (At Nom))
-      -> Set (NNF.Formula n p r (At Prop))
-      -> Set (NNF.Formula n p r (At (Diam Nom)))
+      => Set (n,n)
+      -> Set (n,p)
+      -> Set (n,r,n)
       -> Maybe (Signature n p r)
       -> HerbrandModel n p r
 
 herbrand :: (Ord n, Ord p, Ord r)
-         => Set (NNF.Formula n p r (At Nom))
-         -> Set (NNF.Formula n p r (At Prop))
-         -> Set (NNF.Formula n p r (At (Diam Nom)))
+         => Set (n,n)
+         -> Set (n,p)
+         -> Set (n,r,n)
          -> HerbrandModel n p r
 herbrand es ps rs = H es ps rs Nothing
 
@@ -56,17 +54,23 @@ instance (Ord r, Ord n, Ord p) => HasSignature (HerbrandModel n p r) n p r where
 
 inducedModel :: (Ord r, Ord n, Ord p) => HerbrandModel n p r -> Model n n p r
 inducedModel (H es ps rs expS) = model w rel vp vn s
-    where s   = maybe id merge expS $ setSig es `merge`
-                                      setSig ps `merge`
-                                      setSig rs
-          vn  = repr (foldr addEquiv emptyMF . map NNF.flatten $ toList es)
-          vp  = map (\(i,p)   -> (p,vn i))      . map NNF.flatten . toList $ ps
-          rel = map (\(i,r,j) -> (vn i,r,vn j)) . map NNF.flatten . toList $ rs
+    where s   = maybe id merge expS $ getSig es ps rs
+          vn  = repr (foldr addEquiv emptyMF $ toList es)
+          vp  = map (\(i,p)   -> (p,vn i))      . toList $ ps
+          rel = map (\(i,r,j) -> (vn i,r,vn j)) . toList $ rs
           w   = Set.map vn (nomSymbols s)
 
-setSig :: (Ord n, Ord p, Ord r)
-       => Set (NNF.Formula n p r (At f)) -> Signature n p r
-setSig = foldMap getSignature
+getSig :: (Ord n, Ord p, Ord r)
+       => Set (n,n)
+       -> Set (n,p)
+       -> Set (n,r,n)
+       -> Signature n p r
+getSig es ps rs = foldMap sigFromEqs es `merge`
+                  foldMap sigFromPrs ps `merge`
+                  foldMap sigFromRls rs
+  where sigFromEqs (i,j)   = getSignature $ At i (Nom j)
+        sigFromPrs (i,p)   = getSignature $ At i (Prop p)
+        sigFromRls (i,r,j) = getSignature $ At i (Diam r $ Nom j)
 
 expand :: (Ord n, Ord p, Ord r)
        => Signature n p r
@@ -80,15 +84,10 @@ removeWorld :: (Ord n, Ord p, Ord r)
             -> HerbrandModel n p r
             -> HerbrandModel n p r
 removeWorld n (H ns ps rs s) = H ns' ps' rs' (Just $ delNomFromSig n s')
-  where (ns', nout) = Set.partition (not . hasNom n) ns
-        (ps', pout) = Set.partition (not . hasNom n) ps
-        (rs', rout) = Set.partition (not . hasNom n) rs
-        s' = maybe id merge s $ setSig nout `merge`
-                                setSig pout `merge`
-                                setSig rout
-
-hasNom :: (Ord n, Ord p, Ord r) => n -> NNF.Formula n p r f -> Bool
-hasNom n =  (n `Set.member`) . nomSymbols . getSignature
+  where (ns', nout) = Set.partition (\(i,j)   -> n /= i && n /= j) ns
+        (ps', pout) = Set.partition (\(i,_)   -> n/= i) ps
+        (rs', rout) = Set.partition (\(i,_,j) -> n /= i && n /= j) rs
+        s' = maybe id merge s $ getSig nout pout rout
 
 newtype MF a = MF{unMF :: Map a a} deriving Show
 
@@ -117,7 +116,7 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r, Ord n, Ord p, Ord r)
                    ps <- arbitrary
                    rs <- arbitrary
                    s  <- arbitrary
-                   return $ H (es :: SetF n p r (At Nom)) ps rs s
+                   return $ H es ps rs s
     coarbitrary (H es ps rs s) = coarbitrary (Set.size es) .
                                  coarbitrary (Set.size ps) .
                                  coarbitrary (Set.size rs) .
@@ -130,7 +129,7 @@ instance (Read n, Read p, Read r, Ord n, Ord p, Ord r)
       => Read (HerbrandModel n p r) where
     readPrec = do 'H' <- get
                   blanks
-                  ns <- readPrec :: ReadPrec (SetF n p r (At Nom))
+                  ns <- readPrec
                   blanks
                   ps <- readPrec
                   blanks
@@ -141,18 +140,18 @@ instance (Read n, Read p, Read r, Ord n, Ord p, Ord r)
         where blanks = lift skipSpaces
 
 
-type SetF n p r f = Set (NNF.Formula n p r f)
-
 type TestHerbrandModel = HerbrandModel NomSymbol PropSymbol RelSymbol
 
-prop_sets_are_true :: SetF NomSymbol PropSymbol RelSymbol (At Nom)
-                   -> SetF NomSymbol PropSymbol RelSymbol (At Prop)
-                   -> SetF NomSymbol PropSymbol RelSymbol (At (Diam Nom))
+prop_sets_are_true :: Set (NomSymbol, NomSymbol)
+                   -> Set (NomSymbol, PropSymbol)
+                   -> Set (NomSymbol, RelSymbol, NomSymbol)
                    -> Bool
-prop_sets_are_true es ps rs = and $ [m |= f | f <- Set.toList es] ++
-                                    [m |= f | f <- Set.toList ps] ++
-                                    [m |= f | f <- Set.toList rs]
-    where m = herbrand es ps rs
+prop_sets_are_true es ps rs =
+    and $ [m |= At i (Nom j)          | (i,j)   <- Set.toList es] ++
+          [m |= At i (Prop p)         | (i,p)   <- Set.toList ps] ++
+          [m |= At i (Diam r $ Nom j) | (i,r,j) <- Set.toList rs]
+  where m = herbrand es ps rs
+
 
 prop_expandAlmostCommutes :: TestHerbrandModel
                           -> Signature NomSymbol PropSymbol RelSymbol
