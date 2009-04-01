@@ -26,6 +26,8 @@ Library
                        HyLo.InputFile
                        HyLo.InputFile.Lexer
                        HyLo.InputFile.Parser
+                       HyLo.InputFile.OldLexer
+                       HyLo.InputFile.OldParser
                        HyLo.Model
                        HyLo.Model.Herbrand
                        HyLo.Model.PrettyPrint

@@ -1,4 +1,4 @@
-module HyLo.InputFile ( InputFile, parse, myparse, write,
+module HyLo.InputFile ( InputFile, parse, myparse, write, parseOldFormat,
                         --unit_tests
                         )
 
@@ -15,10 +15,13 @@ import HyLo.Formula          ( Formula,
 --                               mapSig, boundVars
                                )
 import HyLo.Signature.String ( NomSymbol(..), PropSymbol, RelSymbol )
---import qualified HyLo.Signature.Simple as Simple ( NomSymbol(..) )
+import qualified HyLo.Signature.Simple as Simple
 
 import qualified HyLo.InputFile.Lexer  as L
 import qualified HyLo.InputFile.Parser as P
+
+import qualified HyLo.InputFile.OldLexer  as Old.L
+import qualified HyLo.InputFile.OldParser as Old.P
 
 type InputFile = [Formula NomSymbol PropSymbol RelSymbol]
 
@@ -35,6 +38,11 @@ write :: InputFile -> String
 write input = unlines $ "begin":addSemicolon (map show input) ++ ["end"]
     where addSemicolon (x:xs@(_:_)) = (x ++ ";") : addSemicolon xs
           addSemicolon xs           = xs
+
+type OldInputFile = [Formula Simple.NomSymbol Simple.PropSymbol Simple.RelSymbol]
+
+parseOldFormat :: String -> OldInputFile
+parseOldFormat = Old.P.parse . Old.L.lexify
 
 
 -- -------------------
