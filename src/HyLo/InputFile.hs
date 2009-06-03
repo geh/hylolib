@@ -35,7 +35,7 @@ myparse :: String -> P.ParseOutput
 myparse = runParser . P.parse . L.lexify
 
 write :: InputFile -> String
-write input = unlines $ "begin":addSemicolon (map show input) ++ ["end"]
+write input = unlines $ "{":addSemicolon (map show input) ++ ["}"]
     where addSemicolon (x:xs@(_:_)) = (x ++ ";") : addSemicolon xs
           addSemicolon xs           = xs
 

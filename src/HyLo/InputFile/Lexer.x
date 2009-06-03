@@ -104,7 +104,7 @@ hyloTokens :-
   \;                         { discardValue TokenSC }
   \,                         { discardValue TokenComma }
   $alpha$alphaNumDotDash*    { storeValue TokenVariable }
-  $alphaNumDotDash+          { storeValue TokenLabel }
+  $alphaNum$alphaNumDotDash+          { storeValue TokenLabel }
   \"$alphaNumDotDashSlash*\" { storeValue (TokenFile . dropEnds) }
 {
 data Token = TokenSignature

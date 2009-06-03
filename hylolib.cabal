@@ -37,6 +37,7 @@ Library
                        Data.EnumMap
                        Data.Map.Arbitrary
                        Data.Set.Arbitrary
+  Other-modules:       
   Extensions:          GADTs
                        ScopedTypeVariables
                        MultiParamTypeClasses
