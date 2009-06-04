@@ -192,11 +192,11 @@ instance (Show n, Show p, Show r) => Show (Formula n p r) where
     --
     showsPrec _ (At  i f)    = shows i . showChar ':' . showsPrec 1 f
     --
-    showsPrec _ (A f)        = showChar 'A' . showsPrec 1 f
-    showsPrec _ (E f)        = showChar 'E' . showsPrec 1 f
+    showsPrec _ (A f)        = showString "A " . showsPrec 1 f
+    showsPrec _ (E f)        = showString "E " . showsPrec 1 f
     --
-    showsPrec _ (D f)        = showChar 'D' . showsPrec 1 f
-    showsPrec _ (B f)        = showChar 'B' . showsPrec 1 f
+    showsPrec _ (D f)        = showString "D " . showsPrec 1 f
+    showsPrec _ (B f)        = showString "B " . showsPrec 1 f
     --
     showsPrec _ (Down x f)   = showString "down " . shows x . showString " . " .
                                  showsPrec 1 f
