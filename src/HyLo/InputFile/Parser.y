@@ -69,6 +69,7 @@ import HyLo.Formula as Formula ( Formula(..) )
              difference      { (TokenDifference,   _) }
              transitive      { (TokenTransitive,   _) }
              symmetric       { (TokenSymmetric,    _) }
+             functional      { (TokenFunctional,   _) }
 
              inverseof       { (TokenInverseOf,    _) }
              subsetof        { (TokenSubsetOf,     _) }
@@ -231,6 +232,7 @@ UnaryRelProperty :
 | reflexive { Reflexive }
 | transitive { Transitive }
 | symmetric { Symmetric }
+| functional { Functional }
 
 BinaryRelProperty :: { RelProperties }
 BinaryRelProperty :
@@ -358,6 +360,7 @@ type InferenceTask = (QueryType,
 data RelProperties = Reflexive |
                      Symmetric |
                      Transitive |
+                     Functional |
                      Universal |
                      Difference |
                      --
