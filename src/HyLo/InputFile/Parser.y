@@ -368,7 +368,7 @@ data RelProperties = Reflexive |
                      SubsetOf RelSymbol |
                      TClosureOf RelSymbol |
                      TRClosureOf RelSymbol
-                     deriving (Eq, Show)
+                     deriving (Eq, Show, Ord)
 
 data QueryType = Valid | Satisfiable deriving (Eq, Show)
 
