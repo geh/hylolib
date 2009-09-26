@@ -138,7 +138,7 @@ Input :
                theory    = $6,
                tasks     = $7} }
 
-Signature :: { ([(RelSymbol, [RelProperties])]) }
+Signature :: { [RelInfo] }
 Signature :
   AutomaticSignature { $1 }
 | ContentSignature { $1 }
@@ -371,9 +371,6 @@ data RelProperties = Reflexive |
                      deriving (Eq, Show, Ord)
 
 data QueryType = Valid | Satisfiable deriving (Eq, Show)
-
-isValid s = (s == Valid)
-isSatisfiable s = (s == Satisfiable)
 
 data SignatureType = NotAutomatic | Automatic | NotSet deriving (Eq)
 
