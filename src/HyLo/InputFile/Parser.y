@@ -236,7 +236,8 @@ UnaryRelProperty :
 
 BinaryRelProperty :: { RelProperties }
 BinaryRelProperty :
-  subsetof Variable { SubsetOf $ RelSymbol $2 }
+  subsetof Variable { SubsetOf [RelSymbol $2] }
+| subsetof '{' VariableList '}' { SubsetOf $ map RelSymbol $3 }
 | inverseof Variable { InverseOf $ RelSymbol $2 }
 | tclosureof Variable { TClosureOf $ RelSymbol $2 }
 | trclosureof Variable { TRClosureOf $ RelSymbol $2 }
@@ -365,7 +366,7 @@ data RelProperties = Reflexive |
                      Difference |
                      --
                      InverseOf RelSymbol |
-                     SubsetOf RelSymbol |
+                     SubsetOf [RelSymbol] |
                      TClosureOf RelSymbol |
                      TRClosureOf RelSymbol
                      deriving (Eq, Show, Ord)
