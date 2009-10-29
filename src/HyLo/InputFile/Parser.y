@@ -23,7 +23,7 @@ module HyLo.InputFile.Parser ( parse,
                                initParseState,
                                ParseState,
                                QueryType(..),
-                               RelProperties(..),
+                               RelProperty(..),
                                ParseOutput(..), RelInfo, ProverInfo,InferenceTask,
                                relations, provers, theory, tasks)
 
@@ -73,6 +73,7 @@ import HyLo.Formula as Formula ( Formula(..) )
 
              inverseof       { (TokenInverseOf,    _) }
              subsetof        { (TokenSubsetOf,     _) }
+             equals          { (TokenEquals,       _) }
              tclosureof      { (TokenTClosureOf   ,_) }
              trclosureof     { (TokenTRClosureOf,  _) }
 
@@ -206,26 +207,26 @@ ContentSignature :
              >>= \s -> return $5}
 | relations
   '{' RelationList '}' ContentSignature
-  { % getSig >>= \s -> putSig (foldr (\o -> (let (RelSymbol x, _) = o in addRToSig x))  s $3)
+  { % getSig >>= \s -> putSig (foldr (addRToSig . fst) s $3)
              >>= \s -> putType NotAutomatic
              >>= \s -> return ($3++$5)}
 
 
 RelationList :: { [RelInfo] }
 RelationList : { [] }
-| Variable { [(RelSymbol $1, [])] }
-| Variable ',' RelationList { (RelSymbol $1, []):$3 }
-| Variable ':' '{' RelPropertiesList '}' { [(RelSymbol $1, $4)] }
-| Variable ':' '{' RelPropertiesList '}' ',' RelationList { (RelSymbol $1 , $4):$7  }
+| Variable { [($1, [])] }
+| Variable ',' RelationList { ($1, []):$3 }
+| Variable ':' '{' RelPropertyList '}' { [($1, $4)] }
+| Variable ':' '{' RelPropertyList '}' ',' RelationList { ($1 , $4):$7  }
 
-RelPropertiesList :: { [RelProperties] }
-RelPropertiesList : { [] }
+RelPropertyList :: { [RelProperty] }
+RelPropertyList : { [] }
 | UnaryRelProperty { [$1] }
 | BinaryRelProperty { [$1] }
-| UnaryRelProperty ',' RelPropertiesList { $1:$3 }
-| BinaryRelProperty ',' RelPropertiesList {  $1:$3 }
+| UnaryRelProperty ',' RelPropertyList { $1:$3 }
+| BinaryRelProperty ',' RelPropertyList {  $1:$3 }
 
-UnaryRelProperty :: { RelProperties }
+UnaryRelProperty :: { RelProperty }
 UnaryRelProperty :
   universal { Universal }
 | difference { Difference }
@@ -234,13 +235,15 @@ UnaryRelProperty :
 | symmetric { Symmetric }
 | functional { Functional }
 
-BinaryRelProperty :: { RelProperties }
+BinaryRelProperty :: { RelProperty }
 BinaryRelProperty :
-  subsetof Variable { SubsetOf [RelSymbol $2] }
-| subsetof '{' VariableList '}' { SubsetOf $ map RelSymbol $3 }
-| inverseof Variable { InverseOf $ RelSymbol $2 }
-| tclosureof Variable { TClosureOf $ RelSymbol $2 }
-| trclosureof Variable { TRClosureOf $ RelSymbol $2 }
+  subsetof Variable { SubsetOf [$2] }
+| subsetof '{' VariableList '}' { SubsetOf $3 }
+| equals Variable { Equals [$2] }
+| equals '{' VariableList '}' { Equals $3 }
+| inverseof Variable { InverseOf $2 }
+| tclosureof Variable { TClosureOf $2 }
+| trclosureof Variable { TRClosureOf $2 }
 
 VariableList :: { [String] }
 VariableList : { [] }
@@ -352,23 +355,24 @@ data ParseOutput = PO{relations :: [RelInfo],
                       tasks     :: [InferenceTask]
                      } deriving (Show)
 
-type RelInfo = (RelSymbol,[RelProperties])
+type RelInfo = (String,[RelProperty])
 type ProverInfo = (String, [(String,String)])
 type InferenceTask = (QueryType,
                       Maybe String,
                       [Formula NomSymbol PropSymbol RelSymbol])
 
-data RelProperties = Reflexive |
+data RelProperty   = Reflexive |
                      Symmetric |
                      Transitive |
                      Functional |
                      Universal |
                      Difference |
                      --
-                     InverseOf RelSymbol |
-                     SubsetOf [RelSymbol] |
-                     TClosureOf RelSymbol |
-                     TRClosureOf RelSymbol
+                     InverseOf  String |
+                     SubsetOf [String] |
+                     Equals   [String] |
+                     TClosureOf String |
+                     TRClosureOf String
                      deriving (Eq, Show, Ord)
 
 data QueryType = Valid | Satisfiable deriving (Eq, Show)

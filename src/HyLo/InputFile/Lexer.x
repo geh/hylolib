@@ -36,6 +36,7 @@ hyloTokens :-
 
   relations                  { discardValue TokenRelations }
   subsetof                   { discardValue TokenSubsetOf }
+  equals                     { discardValue TokenEquals }
   inverseof                  { discardValue TokenInverseOf }
   tclosureof                 { discardValue TokenTClosureOf }
   trclosureof                { discardValue TokenTRClosureOf }
@@ -111,7 +112,7 @@ hyloTokens :-
 data Token = TokenSignature
            | TokenPropositions | TokenNominals
            | TokenRelations
-             | TokenSubsetOf | TokenInverseOf
+             | TokenSubsetOf | TokenEquals | TokenInverseOf
              | TokenTClosureOf | TokenTRClosureOf
              | TokenReflexive |TokenTransitive | TokenSymmetric
              | TokenFunctional
