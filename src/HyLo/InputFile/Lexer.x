@@ -57,7 +57,7 @@ hyloTokens :-
   theory                     { discardValue TokenTheory }
   valid\?                    { discardValue TokenValid }
   satisfiable\?              { discardValue TokenSatisfiable }
-
+  retrieve                   { discardValue TokenRetrieve }
 
   true                       { discardValue TokenTrue  }
   false                      { discardValue TokenFalse }
@@ -119,7 +119,7 @@ data Token = TokenSignature
              | TokenUniversal | TokenDifference
            | TokenAutomatic
            | TokenProverParameters | TokenProver
-           | TokenTheory | TokenQuery | TokenValid | TokenSatisfiable
+           | TokenTheory | TokenQuery | TokenValid | TokenSatisfiable | TokenRetrieve
            | TokenOC | TokenCC
            | TokenEqual
            | TokenVariable String

@@ -86,6 +86,7 @@ import HyLo.Formula as Formula ( Formula(..) )
              query           { (TokenQuery,        _) }
              valid           { (TokenValid,        _) }
              satisfiable     { (TokenSatisfiable,  _) }
+             retrieve        { (TokenRetrieve,     _) }
              variable        { (TokenVariable $$,  _) }
              label           { (TokenLabel $$,     _) }
              file            { (TokenFile $$,      _) }
@@ -160,8 +161,9 @@ Queries : { [] }
 
 Query :: { InferenceTask }
 Query :
-  query '(' valid File ')' '{' Formulas '}'       { (Valid, $4, $7) }
-| query '(' satisfiable File ')' '{' Formulas '}' { (Satisfiable, $4, $7)}
+  query '(' valid File ')'       '{' Formulas '}' { (Valid,       $4, $7) }
+| query '(' satisfiable File ')' '{' Formulas '}' { (Satisfiable, $4, $7) }
+| query '(' retrieve File ')'    '{' Formulas '}' { (Retrieve,    $4, $7) }
 
 File :: { Maybe String }
 File :  { Nothing }
@@ -375,7 +377,8 @@ data RelProperty   = Reflexive |
                      TRClosureOf String
                      deriving (Eq, Show, Ord)
 
-data QueryType = Valid | Satisfiable deriving (Eq, Show)
+data QueryType = Valid | Satisfiable | Retrieve
+                  deriving (Eq, Show)
 
 data SignatureType = NotAutomatic | Automatic | NotSet deriving (Eq)
 
