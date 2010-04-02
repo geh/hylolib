@@ -118,7 +118,7 @@ instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r) where
     getSignature (D f)          = getSignature f
     getSignature (B f)          = getSignature f
     --
-    getSignature (Down _ f)     = getSignature f
+    getSignature (Down n f)     = addNomToSig n (getSignature f)
 
 nnf :: Formula n p r -> Formula n p r
 nnf f@Top                = f
