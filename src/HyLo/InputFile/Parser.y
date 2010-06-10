@@ -281,7 +281,7 @@ Formula :
                        then return (Prop (PropSymbol $1))
                        else if (isRelInSig (RelSymbol $1) s)
                        then error ($1 ++ " defined as Rel")
-                       else (error "Symbol not in Sig") }
+                       else (error $ "Symbol not in Sig : " ++ $1) }
 | dia    Formula                   { Diam $1 $2   }
 | udia   Formula                   { E $2         }
 | ddia   Formula                   { D $2         }
@@ -413,19 +413,15 @@ putType t = do
              put (fst state, t)
 
 addPToSig l s =
-  if (isPropInSig (PropSymbol l) s)
-  then error $ l ++ "already declared as Prop"
-  else if (isNomInSig (NomSymbol l) s)
-  then error $ l ++ "already declared as Nom"
+  if (isNomInSig (NomSymbol l) s)
+  then error $ l ++ " already declared as Nom"
   else if (isRelInSig (RelSymbol l) s)
-  then error $ l ++ "already declared as Rel"
+  then error $ l ++ " already declared as Rel"
   else addPropToSig (PropSymbol l) s
 
 addNToSig l s =
   if (isPropInSig (PropSymbol l) s)
   then error $ l ++ " already declared as Prop"
-  else if (isNomInSig (NomSymbol l) s)
-  then error $ l ++ " already declared as Nom"
   else if (isRelInSig (RelSymbol l) s)
   then error $ l ++ " already declared as Rel"
   else addNomToSig (NomSymbol l) s
@@ -435,8 +431,6 @@ addRToSig l s =
   then error $ l ++ " already declared as Prop"
   else if (isNomInSig (NomSymbol l) s)
   then error $ l ++ " already declared as Nom"
-  else if (isRelInSig (RelSymbol l) s)
-  then error $ l ++ " already declared as Rel"
   else addRelToSig (RelSymbol l) s
 
 happyError :: [(Token, FilePos)] -> a
