@@ -20,8 +20,8 @@ import HyLo.Signature.String ( PropSymbol(..),
 $digit = [0-9]                  -- digits
 $alpha = [a-zA-Z]               -- alphabetic characters
 $alphaNum = [$alpha$digit]
-$alphaNumDotDash = [$alpha$digit\.\-\_]
-$alphaNumDotDashSlash = [$alpha$digit\.\-\_\\\/]
+$alphaNumDotDash = [$alpha$digit\+\/\.\-\_]
+$alphaNumDotDashSlash = [$alpha$digit\+\.\-\_\\\/]
 
 @int = \-?$digit+
 @rel = [Rr]@int
@@ -105,7 +105,7 @@ hyloTokens :-
   \.                         { discardValue TokenDot }
   \;                         { discardValue TokenSC }
   \,                         { discardValue TokenComma }
-  $alpha$alphaNumDotDash*    { storeValue TokenVariable }
+  $alphaNum$alphaNumDotDash*    { storeValue TokenVariable }
   $alphaNum$alphaNumDotDash+          { storeValue TokenLabel }
   \"$alphaNumDotDashSlash*\" { storeValue (TokenFile . dropEnds) }
 {
