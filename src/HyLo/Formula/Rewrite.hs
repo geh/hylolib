@@ -7,7 +7,6 @@ where
 import HyLo.Formula
 
 import Data.List
-import Data.Maybe
 import Control.Monad.State
 
 import Text.Read ( Read(..) )
