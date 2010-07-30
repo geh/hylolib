@@ -1,6 +1,6 @@
 module HyLo.Formula(Formula(..), Where(..), CountOp(..), negCount, nnf,
                     composeFold, composeFoldM, composeMap, composeMapM, onShape,
-                    mapSig, freeVars, boundVars, compareWith,
+                    mapSig, freeVars, boundVars, compareWith, cmpListLen,
                     --
                     TestFormula, metap_read_Formula, unit_tests)
 
@@ -105,6 +105,17 @@ compareWith (:>:)  = (>)
 compareWith (:=:)  = (==)
 compareWith (:/=:) = (/=)
 
+cmpListLen :: CountOp -> [a] -> Int -> Bool
+cmpListLen (:>=:) xs i = not . null $ drop i (undefined:xs)
+cmpListLen (:<=:) xs i = (i >= 0) && (null $ drop i xs)
+cmpListLen (:>:)  xs i = (i <  0) || (not . null $ drop i xs)
+cmpListLen (:<:)  xs i = null $ drop i (undefined:xs)
+cmpListLen (:=:)  xs i = (i >= 0) && (singleton . drop i $ undefined:xs)
+cmpListLen (:/=:) xs i = (i <  0) || (not . singleton . drop i $ undefined:xs)
+
+singleton :: [a] -> Bool
+singleton [_] = True
+singleton _   = False
 
 
 infixl 8 :&:, :|:
@@ -594,6 +605,11 @@ prop_uniplateRepl f g' =
         ([],  repl) -> (repl [] == f)
         (g:gs,repl) -> (repl (g':gs) == f) == (g == g')
 
+prop_cmpListLen :: CountOp -> [Int] -> Int -> Bool
+prop_cmpListLen c xs i = xs `cmpL` i == length xs `cmp` i
+ where cmpL = cmpListLen c
+       cmp  = compareWith c
+
 unit_tests :: UnitTest
 unit_tests = [("read/show",             runTest prop_read),
               ("composeMap id",         runTest prop_composeMapId),
@@ -602,4 +618,5 @@ unit_tests = [("read/show",             runTest prop_read),
               ("onShape shape",         runTest prop_onShape),
               ("mapSigId id",           runTest prop_mapSigId),
               ("uniplate id",           runTest prop_uniplateId),
-              ("uniplate replacement",  runTest prop_uniplateRepl)]
+              ("uniplate replacement",  runTest prop_uniplateRepl),
+              ("counting comparisons",  runTest prop_cmpListLen)]

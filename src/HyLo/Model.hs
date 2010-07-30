@@ -177,10 +177,10 @@ instance (Ord w, Ord n, Ord p, Ord r)
     --
     (m,w) |= (Down x f)   = (m ?? (x,w),w) |= f
     --
-    (m,w) |= (Count c l i f) = length [(m,w') |= f | w' <- toList (whatToCount l)] `compareWithC` i
+    (m,w) |= (Count c l i f) = [(m,w') |= f | w' <- toList (whatToCount l)] `cmpLenWithC` i
                                  where whatToCount Global    = worlds m
                                        whatToCount (Local r) = succs m r w
-                                       compareWithC = F.compareWith c
+                                       cmpLenWithC = F.cmpListLen c
 
 
 instance (Ord w, Ord n, Ord p, Ord r)
