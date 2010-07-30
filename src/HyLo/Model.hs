@@ -39,7 +39,7 @@ import HyLo.Signature ( Signature,
 
 import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol, inv )
 
-import HyLo.Formula ( Formula(..) )
+import HyLo.Formula ( Formula(..), Where(..) )
 import qualified HyLo.Formula as F
 
 data Model w n p r = Model{worlds :: Set w,
@@ -176,6 +176,12 @@ instance (Ord w, Ord n, Ord p, Ord r)
     (m,w) |= (B f)        = and [(m,w') |= f | w' <- toList (Set.delete w $ worlds m)]
     --
     (m,w) |= (Down x f)   = (m ?? (x,w),w) |= f
+    --
+    (m,w) |= (Count c l i f) = length [(m,w') |= f | w' <- toList (whatToCount l)] `compareWithC` i
+                                 where whatToCount Global    = worlds m
+                                       whatToCount (Local r) = succs m r w
+                                       compareWithC = F.compareWith c
+
 
 instance (Ord w, Ord n, Ord p, Ord r)
       => ModelsRel (Model w n p r) (F.Formula n p r) n p r where

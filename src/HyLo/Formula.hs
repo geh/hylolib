@@ -1,6 +1,6 @@
-module HyLo.Formula(Formula(..), nnf,
+module HyLo.Formula(Formula(..), Where(..), CountOp(..), negCount, nnf,
                     composeFold, composeFoldM, composeMap, composeMapM, onShape,
-                    mapSig, freeVars, boundVars,
+                    mapSig, freeVars, boundVars, compareWith,
                     --
                     TestFormula, metap_read_Formula, unit_tests)
 
@@ -11,7 +11,7 @@ import HyLo.Test       ( UnitTest, runTest )
 
 import Text.Show.Functions ()
 
-import Control.Monad          ( liftM2 )
+import Control.Monad          ( liftM2, liftM4 )
 import Control.Monad.Identity ( runIdentity )
 import Control.Applicative    ( (<$>) )
 
@@ -24,7 +24,6 @@ import Text.ParserCombinators.ReadPrec ( ReadPrec, (<++), choice,
 import qualified Data.List as List
 
 import Data.Generics.PlateDirect
-import qualified Data.Generics.UniplateStr as Uniplate
 
 import HyLo.Signature ( HasSignature(..),
                         emptySignature, merge,
@@ -56,7 +55,57 @@ data Formula n p r = Top
                    | B (Formula n p r)
                    --
                    | Down n (Formula n p r)
+                   --
+                   | Count CountOp (Where r) Int (Formula n p r)
                        deriving(Eq, Ord)
+
+
+data Where r = Global | Local r deriving (Eq, Ord)
+
+data CountOp =  (:>=:)
+              | (:<=:)
+              | (:>:)
+              | (:<:)
+              | (:=:)
+              | (:/=:)
+               deriving (Eq, Ord)
+
+instance Show CountOp
+ where
+  show (:>=:) = " >= "
+  show (:<=:) = " <= "
+  show (:>:)  = " > "
+  show (:<:)  = " < "
+  show (:=:)  = " = "
+  show (:/=:) = " /= "
+
+instance Read CountOp
+ where
+  readPrec = choice [do token ">="; return (:>=:),
+                     do token "<="; return (:<=:),
+                     do token ">";  return (:>:),
+                     do token "<";  return (:<:),
+                     do token "=";  return (:=:),
+                     do token "/="; return (:/=:)]
+
+
+negCount :: CountOp -> CountOp
+negCount (:>=:) = (:<:)
+negCount (:<=:) = (:>:)
+negCount (:<:)  = (:>=:)
+negCount (:>:)  = (:<=:)
+negCount (:=:)  = (:/=:)
+negCount (:/=:) = (:=:)
+
+compareWith :: CountOp -> Int -> Int -> Bool
+compareWith (:>=:) = (>=)
+compareWith (:<=:) = (<=)
+compareWith (:<:)  = (<)
+compareWith (:>:)  = (>)
+compareWith (:=:)  = (==)
+compareWith (:/=:) = (/=)
+
+
 
 infixl 8 :&:, :|:
 infix  7 :<-->:
@@ -88,6 +137,9 @@ instance Uniplate (Formula n p r) where
     uniplate (B f)          = plate B |* f
     --
     uniplate (Down x f)     = plate Down |- x |* f
+    --
+    uniplate (Count c w i f)   = plate Count |- c |- w |- i |* f
+
 
 instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r) where
     type NomsOf  (Formula n p r) = n
@@ -119,6 +171,10 @@ instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r) where
     getSignature (B f)          = getSignature f
     --
     getSignature (Down n f)     = addNomToSig n (getSignature f)
+    --
+    getSignature (Count _ Global _ f)    = getSignature f
+    getSignature (Count _ (Local r) _ f) = addRelToSig r (getSignature f)
+
 
 nnf :: Formula n p r -> Formula n p r
 nnf f@Top                = f
@@ -153,12 +209,17 @@ nnf      (A f)           = A (nnf f)
 nnf (Neg (A f))          = E $ nnf (Neg f)
 nnf      (E f)           = E (nnf f)
 nnf (Neg (E f))          = A $ nnf (Neg f)
+
 nnf      (D f)           = D (nnf f)
 nnf (Neg (D f))          = B $ nnf (Neg f)
 nnf      (B f)           = B (nnf f)
 nnf (Neg (B f))          = D $ nnf (Neg f)
+
 nnf      (Down x f)      = Down x $ nnf f
 nnf (Neg (Down x f))     = Down x $ nnf (Neg f)
+
+nnf      (Count c w i f)  = Count c w i f
+nnf (Neg (Count c w i f)) = Count (negCount c) w i f
 
 instance (Show n, Show p, Show r) => Show (Formula n p r) where
     showsPrec _ Top          = showString "true"
@@ -200,7 +261,13 @@ instance (Show n, Show p, Show r) => Show (Formula n p r) where
     --
     showsPrec _ (Down x f)   = showString "down " . shows x . showString " . " .
                                  showsPrec 1 f
-
+    --
+    showsPrec _ (Count c Global i f)
+                             = shows c . shows i . showString " . " .
+                                 showsPrec 1 f
+    showsPrec _ (Count c (Local r) i f)
+                             = shows c . shows i . shows r . showString " . " .
+                                 showsPrec 1 f
 
 instance (Read n, Read p, Read r) => Read (Formula n p r) where
     readPrec = choice [do t <- left; infixOps t,
@@ -221,10 +288,13 @@ left = choice [
            prec 9 $ do token "E"; E <$> readPrec,
            prec 9 $ do token "D"; D <$> readPrec,
            prec 9 $ do token "B"; B <$> readPrec,
-           prec 9 $ do token "down"; x <- nom; token "."; Down x <$> readPrec
+           prec 9 $ do token "down"; x <- nom; token "."; Down x <$> readPrec,
+           prec 9 $ do c <- readPrec; i <- int;                token "." ; Count c Global    i <$> readPrec,
+           prec 9 $ do c <- readPrec; i <- int; r <- readPrec; token "." ; Count c (Local r) i <$> readPrec
           ]
     where prop = do p <- readPrec; blanks; return p
           nom  = do i <- readPrec; blanks; return i
+          int  = do i <- readPrec; blanks; return i
 
 infixOps :: (Read n,Read p,Read r) => Formula n p r -> ReadPrec (Formula n p r)
 infixOps f = first [onPrec 4 $
@@ -277,6 +347,7 @@ composeFold zero combine g = \e -> case e of
     D f        -> g f
     B f        -> g f
     Down _ f   -> g f
+    Count _ _ _ f -> g f
     _          -> zero
 
 composeFoldM :: Monad m
@@ -298,6 +369,7 @@ composeFoldM zero combine g = \e -> case e of
     D f        -> g f
     B f        -> g f
     Down _ f   -> g f
+    Count _ _ _ f -> g f
     _          -> zero
 
 
@@ -318,6 +390,7 @@ composeMap baseCase g = \e -> case e of
     D f        -> D (g f)
     B f        -> B (g f)
     Down x f   -> Down x (g f)
+    Count c w i f -> Count c w i (g f)
     f          -> baseCase f
 
 composeMapM :: (Monad m, Functor m)
@@ -338,6 +411,7 @@ composeMapM baseCase g = \e -> case e of
     D f        -> D <$> (g f)
     B f        -> B <$> (g f)
     Down x f   -> Down x <$> (g f)
+    Count c w i f -> Count c w i <$> (g f)
     f          -> baseCase f
 
 
@@ -364,6 +438,8 @@ onShape mn mp mr g = \e -> case e of
     D f        -> D (g f)
     B f        -> B (g f)
     Down x f   -> Down (mn x) (g f)
+    Count c (Local r) i f -> Count c (Local (mr r)) i (g f)
+    Count c Global i f -> Count c Global i (g f)
 
 
 mapSig :: (n -> n')
@@ -385,6 +461,25 @@ boundVars f = [i | Down i _ <- universe f]
 ---------------------------------------
 -- QuickCheck stuff                   -
 ---------------------------------------
+
+instance (Arbitrary r) => Arbitrary (Where r)
+ where
+   arbitrary             = oneof [return Global, Local <$> arbitrary]
+   coarbitrary Global    = variant 0
+   coarbitrary (Local r) = variant 1  . coarbitrary r
+
+instance Arbitrary CountOp
+ where
+   arbitrary             = oneof [return (:>=:), return (:<=:), return (:<:),
+                                  return (:>:), return (:=:), return (:/=:)]
+   coarbitrary (:>=:)    = variant 0
+   coarbitrary (:<=:)    = variant 1
+   coarbitrary (:<:)     = variant 2
+   coarbitrary (:>:)     = variant 3
+   coarbitrary (:=:)     = variant 4
+   coarbitrary (:/=:)    = variant 5
+
+
 
 instance (Arbitrary n, Arbitrary p, Arbitrary r) => Arbitrary (Formula n p r)
   where
@@ -414,6 +509,8 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r) => Arbitrary (Formula n p r)
                            liftM2 At       arbitrary (form $ n - 1),
                            liftM2 Down     arbitrary (form $ n - 1),
                            --
+                           liftM4 Count    arbitrary arbitrary arbitrary (form $ n - 1),
+                           --
                            A <$> (form $ n -1),
                            E <$> (form $ n -1),
                            --
@@ -437,6 +534,8 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r) => Arbitrary (Formula n p r)
     coarbitrary (D f)        = variant 14 . coarbitrary f
     coarbitrary (B f)        = variant 15 . coarbitrary f
     coarbitrary (Down x f)   = variant 16 . coarbitrary x . coarbitrary f
+    coarbitrary (Count c w i f)= variant 17 . coarbitrary c . coarbitrary w
+                                    . coarbitrary i . coarbitrary f
 
 metap_read_Formula :: (Show n, Read n, Eq n,
                        Show p, Read p, Eq p,

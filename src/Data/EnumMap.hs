@@ -14,7 +14,6 @@ import Prelude hiding ( lookup, null )
 import Data.IntMap ( IntMap )
 import qualified Data.IntMap as IntMap
 
-import Control.Monad ( Functor )
 import Data.Foldable ( Foldable )
 import Data.Monoid   ( Monoid )
 import Data.Typeable

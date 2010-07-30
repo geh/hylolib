@@ -50,7 +50,7 @@ import HyLo.Signature ( Signature,
 -- since ghc 6.10, "Down" is defined in GHC.Exts, that is included
 -- (unqualified) in the parser. we need to use Formula.Down instead of
 -- simply Down to avoid ambiguities...
-import HyLo.Formula as Formula ( Formula(..) )
+import HyLo.Formula as Formula ( Formula(..), Where(..), CountOp(..) )
 
 }
 
@@ -87,12 +87,19 @@ import HyLo.Formula as Formula ( Formula(..) )
              valid           { (TokenValid,        _) }
              satisfiable     { (TokenSatisfiable,  _) }
              retrieve        { (TokenRetrieve,     _) }
+             integer         { (TokenInteger $$,   _) }
              variable        { (TokenVariable $$,  _) }
              label           { (TokenLabel $$,     _) }
              file            { (TokenFile $$,      _) }
              at              { (TokenAt       ,    _) }
              ':'             { (TokenColon    ,    _) }
              down            { (TokenDown     ,    _) }
+             greaterEqual    { (TokenGE       ,    _) }
+             lowerEqual      { (TokenLE       ,    _) }
+             greater         { (TokenG        ,    _) }
+             lower           { (TokenL        ,    _) }
+             equal           { (TokenE        ,    _) }
+             nonEqual        { (TokenNE       ,    _) }
              prop            { (TokenProp $$  ,    _) }
              nom             { (TokenNom $$   ,    _) }
              true            { (TokenTrue     ,    _) }
@@ -331,7 +338,22 @@ Formula :
   { % getSig >>= \s -> if (isNomInSig $2 s)
                        then return (Formula.Down $2 $4)
                        else (error $ (show $2) ++ " not defined as Nom in Sig")  }
-| '(' Formula ')'                  { $2           }
+| CountSymbol integer '.' Formula        { Count $1 Global     $2 $4 }
+| CountSymbol integer Rel '.' Formula
+  { % getSig >>= \s -> if (isRelInSig $3 s)
+                       then return (Count $1 (Local $3) $2 $5)
+                       else (error $ (show $3) ++ " not in Sig as Relation")}
+| '(' Formula ')'                        { $2           }
+
+CountSymbol :: { CountOp }
+CountSymbol :
+  greaterEqual { :>=: }
+| lowerEqual   { :<=: }
+| greater      { :>:  }
+| lower        { :<:  }
+| equal        { :=:  }
+| nonEqual     { :/=: }
+
 
 Rel :: { RelSymbol }
 Rel :

@@ -218,6 +218,7 @@ data Modality n p r = M_Box r | M_Dia  r
                     | M_D     | M_B
                     | M_At   n
                     | M_Down n
+                    | M_Count CountOp (Where r) Int
 
 type RewrModality n p r = Modality (BndInfo n) (Rewr p) r
 
@@ -248,6 +249,7 @@ apply (M_Box  r) = Box  r
 apply (M_Dia  r) = Diam r
 apply (M_At   i) = At   i
 apply (M_Down x) = Down x
+apply (M_Count c w i) = Count c w i
 apply  M_A       = A
 apply  M_E       = E
 apply  M_D       = D
@@ -262,6 +264,7 @@ dual  M_A       = M_E
 dual  M_E       = M_A
 dual  M_D       = M_B
 dual  M_B       = M_D
+dual (M_Count c w i) = M_Count (negCount c) w i
 
 modality :: Formula n p r -> Maybe (Modality n p r, Formula n p r)
 modality (Diam r f) = Just (M_Dia  r, f)
@@ -272,6 +275,7 @@ modality (A f)      = Just (M_A     , f)
 modality (E f)      = Just (M_E     , f)
 modality (D f)      = Just (M_D     , f)
 modality (B f)      = Just (M_B     , f)
+modality (Count c w i f) = Just (M_Count c w i, f)
 modality _          = Nothing
 
 simplify :: (Ord n, Ord p, Ord r) => Formula n p r -> Formula n p r

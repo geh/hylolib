@@ -85,6 +85,13 @@ hyloTokens :-
 
   down                       { discardValue TokenDown }
 
+  ">="                       { discardValue TokenGE }
+  "<="                       { discardValue TokenLE }
+  ">"                        { discardValue TokenG }
+  "<"                        { discardValue TokenL }
+  "="                        { discardValue TokenE }
+  "/="                       { discardValue TokenNE }
+
   [v\|]                      { discardValue TokenOr   }
   [&\^]                      { discardValue TokenAnd  }
   [\!\-\~]                   { discardValue TokenNeg  }
@@ -105,6 +112,7 @@ hyloTokens :-
   \.                         { discardValue TokenDot }
   \;                         { discardValue TokenSC }
   \,                         { discardValue TokenComma }
+  $digit+                    { storeValue (TokenInteger . read) }
   $alphaNum$alphaNumDotDash*    { storeValue TokenVariable }
   $alphaNum$alphaNumDotDash+          { storeValue TokenLabel }
   \"$alphaNumDotDashSlash*\" { storeValue (TokenFile . dropEnds) }
@@ -122,6 +130,7 @@ data Token = TokenSignature
            | TokenTheory | TokenQuery | TokenValid | TokenSatisfiable | TokenRetrieve
            | TokenOC | TokenCC
            | TokenEqual
+           | TokenInteger Int
            | TokenVariable String
            | TokenLabel String
            | TokenFile String
@@ -130,6 +139,9 @@ data Token = TokenSignature
            | TokenProp PropSymbol | TokenNom NomSymbol
            | TokenNeg             | TokenAnd            | TokenOr
            | TokenAt              | TokenDown
+           | TokenGE              | TokenLE
+           | TokenG               | TokenL
+           | TokenE               | TokenNE
            | TokenBox  RelSymbol  | TokenDia  RelSymbol
            | TokenImp             | TokenDimp
            | TokenUBox            | TokenUDia
