@@ -9,8 +9,7 @@ Build-Type:          Simple
 Cabal-Version:       >= 1.2
 
 Library
-  Build-Depends:       base >= 3, base < 4,
-                       haskell98 >= 1, haskell98 < 2,
+  Build-Depends:       base >= 4, base < 5,
                        containers < 1,
                        array < 1,
                        mtl >= 1, mtl < 2,

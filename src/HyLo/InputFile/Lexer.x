@@ -137,7 +137,10 @@ data Token = TokenSignature
            | TokenTrue            | TokenFalse
            | TokenProp PropSymbol | TokenNom NomSymbol
            | TokenNeg             | TokenAnd            | TokenOr
-           | TokenAt              | TokenDown
+           | TokenDown
+           | TokenGE              | TokenLE
+           | TokenG               | TokenL
+           | TokenE               | TokenNE
            | TokenBox  RelSymbol  | TokenDia  RelSymbol
            | TokenImp             | TokenDimp
            | TokenUBox            | TokenUDia
