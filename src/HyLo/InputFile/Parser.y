@@ -91,7 +91,6 @@ import HyLo.Formula as Formula ( Formula(..), Where(..), CountOp(..) )
              variable        { (TokenVariable $$,  _) }
              label           { (TokenLabel $$,     _) }
              file            { (TokenFile $$,      _) }
-             at              { (TokenAt       ,    _) }
              ':'             { (TokenColon    ,    _) }
              down            { (TokenDown     ,    _) }
              greaterEqual    { (TokenGE       ,    _) }
@@ -132,8 +131,8 @@ import HyLo.Formula as Formula ( Formula(..), Where(..), CountOp(..) )
 %left or
 %left and
 %left box ubox dbox dia udia ddia neg
+%right ':'
 %right down
-%right at ':'
 
 %%
 
@@ -308,13 +307,13 @@ Formula :
 | neg Formula                      { Neg $2       }
 | Formula and Formula              { $1 :&: $3    }
 | Formula or Formula               { $1 :|: $3    }
-| nom AtSymbol Formula
+| nom ':' Formula
   { % get >>= \s -> if (isAutomatic s)
                     then return (At $1 $3)
                     else if (isNomInSig $1 (pSig s))
                     then return (At $1 $3)
                     else (error $ (show $1) ++ " not defined as Nom in Sig")   }
-| PropVar AtSymbol Formula
+| PropVar ':' Formula
   { % getSig >>= \s -> if (isNomInSig $1 s)
                        then return (At $1 $3)
                        else (error $ (show $1) ++ " not defined as Nom in Sig")   }
@@ -367,10 +366,6 @@ PropVar :
   prop     { let (PropSymbol l) = $1 in NomSymbol l }
 | variable { NomSymbol $1 }
 
-AtSymbol :: {}
-AtSymbol :
-  ':' {}
-| at {}
 
 {
 data ParseOutput = PO{relations :: [RelInfo],

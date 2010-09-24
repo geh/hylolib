@@ -75,7 +75,6 @@ hyloTokens :-
   \[$white*\-@rel?$white*\]  { storeValue (TokenBox . relI . tail . dropEnds) }
 
   \:                         { discardValue TokenColon  }
-  \@                         { discardValue TokenAt }
 
   A                          { discardValue TokenUBox }
   E                          { discardValue TokenUDia }
@@ -139,9 +138,6 @@ data Token = TokenSignature
            | TokenProp PropSymbol | TokenNom NomSymbol
            | TokenNeg             | TokenAnd            | TokenOr
            | TokenAt              | TokenDown
-           | TokenGE              | TokenLE
-           | TokenG               | TokenL
-           | TokenE               | TokenNE
            | TokenBox  RelSymbol  | TokenDia  RelSymbol
            | TokenImp             | TokenDimp
            | TokenUBox            | TokenUDia
