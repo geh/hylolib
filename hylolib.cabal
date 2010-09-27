@@ -9,6 +9,8 @@ Build-Type:          Simple
 Cabal-Version:       >= 1.2.3
 Category:            Theorem Provers
 
+Extra-source-files:  unit-tests/hylolib-testsuite.hs
+
 Library
   Build-Depends:       base >= 4, base < 5,
                        containers < 1,
