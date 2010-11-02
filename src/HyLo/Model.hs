@@ -1,6 +1,6 @@
 module HyLo.Model ( Model, worlds, succs, valP, valN,
                     model, equiv, expand, setSignature, (??),
-                    removeWorld, removeWorlds,
+                    removeWorld, removeWorlds, countInModel,
                     namesOf, propsOf,
                     ModelsRel(..), (|/=),
                     --
@@ -256,6 +256,9 @@ namesOf w m = [n | n <- toList . nomSymbols . getSignature $ m, valN m n == w]
 propsOf :: Ord w => w -> Model w n p r -> [p]
 propsOf w m = [p | p <- toList . propSymbols . getSignature $ m,
                    w `Set.member` valP m p]
+
+countInModel :: (Ord w, Ord n, Ord p, Ord r) => F.Formula n p r -> Model w n p r -> Int
+countInModel f m = length [ w | w <- toList (worlds m), (m,w) |= f ]
 
 -- -----------------------------
 -- QuickCheck stuff
