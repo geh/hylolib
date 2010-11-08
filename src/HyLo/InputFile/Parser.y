@@ -87,6 +87,7 @@ import HyLo.Formula as Formula ( Formula(..), Where(..), CountOp(..) )
              valid           { (TokenValid,        _) }
              satisfiable     { (TokenSatisfiable,  _) }
              retrieve        { (TokenRetrieve,     _) }
+             count           { (TokenCount,        _) }
              integer         { (TokenInteger $$,   _) }
              variable        { (TokenVariable $$,  _) }
              label           { (TokenLabel $$,     _) }
@@ -170,6 +171,7 @@ Query :
   query '(' valid File ')'       '{' Formulas '}' { (Valid,       $4, $7) }
 | query '(' satisfiable File ')' '{' Formulas '}' { (Satisfiable, $4, $7) }
 | query '(' retrieve File ')'    '{' Formulas '}' { (Retrieve,    $4, $7) }
+| query '(' count File ')'       '{' Formulas '}' { (Counting,    $4, $7) }
 
 File :: { Maybe String }
 File :  { Nothing }
@@ -394,7 +396,7 @@ data RelProperty   = Reflexive |
                      TRClosureOf String
                      deriving (Eq, Show, Ord)
 
-data QueryType = Valid | Satisfiable | Retrieve
+data QueryType = Valid | Satisfiable | Retrieve | Counting
                   deriving (Eq, Show)
 
 data SignatureType = NotAutomatic | Automatic | NotSet deriving (Eq)

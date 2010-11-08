@@ -58,6 +58,7 @@ hyloTokens :-
   valid\?                    { discardValue TokenValid }
   satisfiable\?              { discardValue TokenSatisfiable }
   retrieve                   { discardValue TokenRetrieve }
+  count                      { discardValue TokenCount }
 
   true                       { discardValue TokenTrue  }
   false                      { discardValue TokenFalse }
@@ -126,7 +127,7 @@ data Token = TokenSignature
              | TokenUniversal | TokenDifference
            | TokenAutomatic
            | TokenProverParameters | TokenProver
-           | TokenTheory | TokenQuery | TokenValid | TokenSatisfiable | TokenRetrieve
+           | TokenTheory | TokenQuery | TokenValid | TokenSatisfiable | TokenRetrieve | TokenCount
            | TokenOC | TokenCC
            | TokenEqual
            | TokenInteger Int
