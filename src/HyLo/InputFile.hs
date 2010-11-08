@@ -1,4 +1,4 @@
-module HyLo.InputFile ( InputFile, parse, myparse, write, parseOldFormat,
+module HyLo.InputFile ( InputFile, parse, myparse, write, parseOldFormat, OldInputFile,
                         --unit_tests
                         )
 
@@ -34,7 +34,7 @@ parse = P.theory . runParser . P.parse . L.lexify
 myparse :: String -> P.ParseOutput
 myparse = runParser . P.parse . L.lexify
 
-write :: InputFile -> String
+write :: (Show n, Show p, Show r) => [Formula n p r] -> String
 write input = unlines $ "{":addSemicolon (map show input) ++ ["}"]
     where addSemicolon (x:xs@(_:_)) = (x ++ ";") : addSemicolon xs
           addSemicolon xs           = xs
