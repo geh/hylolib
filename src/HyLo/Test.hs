@@ -56,7 +56,7 @@ prependModName m (x:xs) = addHdr x : xs
 mycheck :: Testable a => Config -> a -> TestCase
 mycheck config a testName align =
   do rnd <- newStdGen
-     printf "  %s" $ take (align + 10) (testName ++ repeat '.')
+     putStr ("  " ++ take (align + 10) (testName ++ repeat '.'))
      tests config (evaluate a) rnd 0 0 align []
 
 tests :: Config

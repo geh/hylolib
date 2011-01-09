@@ -85,12 +85,12 @@ instance (Show w, Show n, Show p, Show r) => Show (Model w n p r) where
 
 instance (Read w, Read n, Read p, Read r, Ord w, Ord n, Ord p, Ord r)
       => Read (Model w n p r) where
-    readPrec = do s "Model{\n"
-                  s " worlds = "; ws <- readPrec; fsep
-                  s " succs  = "; rs <- readPrec; fsep
-                  s " valP   = "; ps <- readPrec; fsep
-                  s " valN   = "; ns <- readPrec; fsep
-                  s " sig    = "; si <- readPrec; s "}"
+    readPrec = do _ <- s "Model{\n"
+                  _ <- s " worlds = "; ws <- readPrec; _ <- fsep
+                  _ <- s " succs  = "; rs <- readPrec; _ <- fsep
+                  _ <- s " valP   = "; ps <- readPrec; _ <- fsep
+                  _ <- s " valN   = "; ns <- readPrec; _ <- fsep
+                  _ <- s " sig    = "; si <- readPrec; _ <- s "}"
                   return $ model ws
                                  (rs :: [(w,r,w)])
                                  (Map.fromList ps :: Map p (Set w))
