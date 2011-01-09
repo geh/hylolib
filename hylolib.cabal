@@ -15,7 +15,7 @@ Library
   Build-Depends:       base >= 4, base < 5,
                        containers < 1,
                        array < 1,
-                       mtl >= 1, mtl < 2,
+                       mtl >= 2, mtl < 3,
                        pretty >= 1, pretty < 2,
                        random >= 1, random < 2,
                        QuickCheck >= 1, QuickCheck < 2,
