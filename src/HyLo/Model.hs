@@ -287,19 +287,23 @@ modelFor :: (HasSignature x,Ord (NomsOf x),IsRelSym (RelsOf x),Ord (PropsOf x))
 modelFor x =
     do (w,ws) <- arbitrary -- carrier set must be non empty
        let dom     =  w:ws
-           sublist = filterM (const arbitrary)
            s       = getSignature x
-           ap p r  = mapM p (Set.toList . r $ s)
-       rs <- ap (\r -> sublist [(v,r,v') | v <- dom, v' <- dom]) relSymbols
+       rs <- go (relSymbols  s) (\r -> sublist [(v,r,v') | v <- dom, v' <- dom])
+       ps <- go (propSymbols s) (\p -> map (\a -> (p,a)) <$> sublist dom)
+       ns <- go (nomSymbols  s) (\i -> (,) i <$> elements dom)
+       --
        let rsI = map (map (\(v,r,v') -> do r' <- invRel r; return (v',r',v))) rs
-       ps <- ap (\p -> map (\a -> (p,a)) <$> sublist dom)  propSymbols
-       ns <- ap (\i -> (,) i <$> elements dom) nomSymbols
        --
        return $ model (Set.fromList dom)
                       (concat rs ++ catMaybes (concat rsI))
                       (concat ps)
                       (Map.fromList ns, w)
                       s
+  where go ::  Set a -> (a -> Gen b) -> Gen [b]
+        go c p = mapM p (Set.toList c)
+        --
+        sublist :: [a] -> Gen [a]
+        sublist = filterM (const arbitrary)
 
 worldOf :: Model w n p r -> Gen w
 worldOf m = elements (Set.toList $ worlds m)
