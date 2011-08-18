@@ -6,7 +6,7 @@ where
 
 import Test.QuickCheck
 
-import Data.List     ( sort, group, intersperse )
+import Data.List     ( sort, group, intercalate )
 import Text.Printf   ( printf )
 import System.Random ( StdGen, newStdGen, split )
 import HyLo.Util     ( sequenceUntil )
@@ -97,7 +97,7 @@ tests config gen rnd0 ntest nfail indent stamps
 
 done :: String -> Int -> Int -> [[String]] -> IO ()
 done mesg ntest indent stamps =
-  do putStr ( mesg ++ " " ++ show ntest ++ " tests" ++ table )
+  putStr ( mesg ++ " " ++ show ntest ++ " tests" ++ table )
  where
   table = display
         . map entry
@@ -120,6 +120,6 @@ done mesg ntest indent stamps =
   --
   entry (n, xs)         = percentage n ntest
                         ++ " "
-                        ++ concat (intersperse ", " xs)
+                        ++ intercalate ", " xs
   --
   percentage n m        = show ((100 * n) `div` m) ++ "%"

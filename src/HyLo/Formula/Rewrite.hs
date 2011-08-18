@@ -346,7 +346,7 @@ prop_removeBndInfo f = f == (removeBndInfo $ addBndInfo f)
 
 -- these properties are assumed to hold by the rewritings
 precond_topBotSmall :: TestFormula -> Property
-precond_topBotSmall f = not (f `elem` [Top,Bot]) ==> (f > Top && f > Bot)
+precond_topBotSmall f = (f `notElem` [Top,Bot]) ==> (f > Top && f > Bot)
 
 unit_tests :: UnitTest
 unit_tests = [("read/show Rewr",            runTest prop_read_Rewr),
