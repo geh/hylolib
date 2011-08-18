@@ -47,6 +47,7 @@ hyloTokens :-
   transitive                 { discardValue TokenTransitive }
   symmetric                  { discardValue TokenSymmetric }
   functional                 { discardValue TokenFunctional }
+  injective                  { discardValue TokenInjective }
 
   automatic                  { discardValue TokenAutomatic }
 
@@ -123,7 +124,7 @@ data Token = TokenSignature
              | TokenSubsetOf | TokenEquals | TokenInverseOf
              | TokenTClosureOf | TokenTRClosureOf
              | TokenReflexive |TokenTransitive | TokenSymmetric
-             | TokenFunctional
+             | TokenFunctional | TokenInjective
              | TokenUniversal | TokenDifference
            | TokenAutomatic
            | TokenProverParameters | TokenProver

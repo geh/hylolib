@@ -70,6 +70,7 @@ import HyLo.Formula as Formula ( Formula(..), Where(..), CountOp(..) )
              transitive      { (TokenTransitive,   _) }
              symmetric       { (TokenSymmetric,    _) }
              functional      { (TokenFunctional,   _) }
+             injective       { (TokenInjective,    _) }
 
              inverseof       { (TokenInverseOf,    _) }
              subsetof        { (TokenSubsetOf,     _) }
@@ -244,6 +245,7 @@ UnaryRelProperty :
 | transitive { Transitive }
 | symmetric { Symmetric }
 | functional { Functional }
+| injective { Injective }
 
 BinaryRelProperty :: { RelProperty }
 BinaryRelProperty :
@@ -386,6 +388,7 @@ data RelProperty   = Reflexive |
                      Symmetric |
                      Transitive |
                      Functional |
+                     Injective |
                      Universal |
                      Difference |
                      --
