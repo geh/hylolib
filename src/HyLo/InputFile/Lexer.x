@@ -88,8 +88,8 @@ hyloTokens :-
 
   ">="                       { discardValue TokenGE }
   "<="                       { discardValue TokenLE }
-  ">"                        { discardValue TokenG }
-  "<"                        { discardValue TokenL }
+  ">."                        { discardValue TokenG }
+  "<."                        { discardValue TokenL }
   "="                        { discardValue TokenE }
   "/="                       { discardValue TokenNE }
 
