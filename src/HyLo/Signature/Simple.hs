@@ -2,7 +2,7 @@
 module HyLo.Signature.Simple( SimpleSignature,
                               PropSymbol(..),
                               NomSymbol(..),
-                              RelSymbol(..), inv,
+                              RelSymbol(..),
                               --
                               unit_tests )
 
@@ -12,7 +12,7 @@ import Test.QuickCheck ( Arbitrary(..), oneof, variant )
 import HyLo.Test       ( UnitTest, runTest )
 import Control.Monad   ( liftM )
 
-import HyLo.Signature ( Signature, IsRelSym(..) )
+import HyLo.Signature ( Signature )
 
 import Text.Read ( Read(..) )
 import Text.ParserCombinators.ReadPrec( get, (<++) )
@@ -41,24 +41,13 @@ instance Read NomSymbol where
     readPrec = (do 'N' <- get; N `liftM` readPrec)
            <++ (do 'X' <- get; X `liftM` readPrec)
 
-data RelSymbol =    RelSymbol Int
-               | InvRelSymbol Int
-               deriving(Eq, Ord)
+newtype RelSymbol =    RelSymbol Int      deriving(Eq, Ord, Arbitrary)
 
 instance Show RelSymbol where
     showsPrec _ (   RelSymbol i) =          ('R':) . shows i
-    showsPrec _ (InvRelSymbol i) = ('-':) . ('R':) . shows i
 
 instance Read RelSymbol where
-    readPrec = (do             'R' <- get;    RelSymbol `liftM` readPrec)
-           <++ (do '-' <- get; 'R' <- get; InvRelSymbol `liftM` readPrec)
-
-inv :: RelSymbol -> RelSymbol
-inv (   RelSymbol r) = InvRelSymbol r
-inv (InvRelSymbol r) = RelSymbol r
-
-instance IsRelSym RelSymbol where
-    invRel = Just . inv
+    readPrec = do 'R' <- get;    RelSymbol `liftM` readPrec
 
 type SimpleSignature = Signature NomSymbol PropSymbol RelSymbol
 
@@ -67,14 +56,6 @@ instance Arbitrary NomSymbol where
     --
     coarbitrary (N i) = variant 0 . coarbitrary i
     coarbitrary (X i) = variant 1 . coarbitrary i
-
-instance Arbitrary RelSymbol where
-    arbitrary = oneof [RelSymbol`liftM` arbitrary,
-                       InvRelSymbol `liftM` arbitrary]
-    --
-    coarbitrary (RelSymbol    r) = variant 0 . coarbitrary r
-    coarbitrary (InvRelSymbol r) = variant 1 . coarbitrary r
-
 
 prop_read_PropSymbol :: PropSymbol -> Bool
 prop_read_PropSymbol p = p == (read . show $ p)

@@ -46,6 +46,9 @@ data Formula n p r = Top
                    | Diam r (Formula n p r)
                    | Box  r (Formula n p r)
                    --
+                   | IDiam r (Formula n p r)
+                   | IBox  r (Formula n p r)
+                   --
                    | At  n  (Formula n p r)
                    --
                    | A (Formula n p r)
@@ -139,6 +142,9 @@ instance Uniplate (Formula n p r) where
     uniplate (Diam r f)     = plate Diam |- r |* f
     uniplate (Box r f)      = plate Box  |- r |* f
     --
+    uniplate (IDiam r f)    = plate IDiam |- r |* f
+    uniplate (IBox r f)     = plate IBox  |- r |* f
+    --
     uniplate (At  n f)      = plate At  |- n |* f
     --
     uniplate (A f)          = plate A |* f
@@ -172,6 +178,9 @@ instance (Ord n, Ord p, Ord r) => HasSignature (Formula n p r) where
     --
     getSignature (Diam r f)     = addRelToSig r (getSignature f)
     getSignature (Box r f)      = addRelToSig r (getSignature f)
+    --
+    getSignature (IDiam r f)    = addRelToSig r (getSignature f)
+    getSignature (IBox r f)     = addRelToSig r (getSignature f)
     --
     getSignature (At  n f)      = addNomToSig n (getSignature f)
     --
@@ -210,6 +219,11 @@ nnf      (Diam r f)      = Diam r $ nnf      f
 nnf (Neg (Diam r f))     = Box  r $ nnf (Neg f)
 nnf      (Box r f)       = Box  r $ nnf      f
 nnf (Neg (Box r f))      = Diam r $ nnf (Neg f)
+--
+nnf      (IDiam r f)     = IDiam r $ nnf      f
+nnf (Neg (IDiam r f))    = IBox  r $ nnf (Neg f)
+nnf      (IBox r f)      = IBox  r $ nnf      f
+nnf (Neg (IBox r f))     = IDiam r $ nnf (Neg f)
 --
 nnf      (At _ f@At{})    = nnf      f
 nnf (Neg (At _ f@At{}))   = nnf (Neg f)
@@ -262,6 +276,11 @@ instance (Show n, Show p, Show r) => Show (Formula n p r) where
     showsPrec _ (Box  r f)   = showChar '[' . shows r . showChar ']' .
                                  showsPrec 1 f
     --
+    showsPrec _ (IDiam r f)  = showString "<-" . shows r . showChar '>' .
+                                 showsPrec 1 f
+    showsPrec _ (IBox  r f)  = showString "[-" . shows r . showChar ']' .
+                                 showsPrec 1 f
+    --
     showsPrec _ (At  i f)    = shows i . showChar ':' . showsPrec 1 f
     --
     showsPrec _ (A f)        = showString "A " . showsPrec 1 f
@@ -295,6 +314,8 @@ left = choice [
            prec 9 $ do i <- nom; token ":"; At  i <$> readPrec,
            prec 9 $ do token "<"; r <- readPrec; token ">"; Diam r <$> readPrec,
            prec 9 $ do token "["; r <- readPrec; token "]"; Box  r <$> readPrec,
+           prec 9 $ do token "<-"; r <- readPrec; token ">"; IDiam r <$> readPrec,
+           prec 9 $ do token "[-"; r <- readPrec; token "]"; IBox  r <$> readPrec,
            prec 9 $ do token "A"; A <$> readPrec,
            prec 9 $ do token "E"; E <$> readPrec,
            prec 9 $ do token "D"; D <$> readPrec,
@@ -352,6 +373,8 @@ composeFold zero combine g = \e -> case e of
     l :<-->: r -> g l `combine` g r
     Diam _ f   -> g f
     Box  _ f   -> g f
+    IDiam _ f  -> g f
+    IBox  _ f  -> g f
     At   _ f   -> g f
     A f        -> g f
     E f        -> g f
@@ -374,6 +397,8 @@ composeFoldM zero combine g = \e -> case e of
     l :<-->: r -> do gl <- g l; gr <- g r; combine gl gr
     Diam _ f   -> g f
     Box  _ f   -> g f
+    IDiam _ f  -> g f
+    IBox  _ f  -> g f
     At   _ f   -> g f
     A f        -> g f
     E f        -> g f
@@ -395,6 +420,8 @@ composeMap baseCase g = \e -> case e of
     l :<-->: r -> g l :<-->: g r
     Diam r f   -> Diam r (g f)
     Box  r f   -> Box  r (g f)
+    IDiam r f  -> IDiam r (g f)
+    IBox  r f  -> IBox  r (g f)
     At   i f   -> At  i (g f)
     A f        -> A (g f)
     E f        -> E (g f)
@@ -416,6 +443,8 @@ composeMapM baseCase g = \e -> case e of
     l :<-->: r -> liftM2 (:<-->:) (g l) (g r)
     Diam r f   -> Diam r <$> (g f)
     Box  r f   -> Box  r <$> (g f)
+    IDiam r f  -> IDiam r <$> (g f)
+    IBox  r f  -> IBox  r <$> (g f)
     At   i f   -> At  i  <$> (g f)
     A f        -> A <$> (g f)
     E f        -> E <$> (g f)
@@ -443,6 +472,8 @@ onShape mn mp mr g = \e -> case e of
     l :<-->: r -> g l :<-->: g r
     Diam r f   -> Diam (mr r) (g f)
     Box  r f   -> Box  (mr r) (g f)
+    IDiam r f  -> IDiam (mr r) (g f)
+    IBox  r f  -> IBox  (mr r) (g f)
     At   i f   -> At  (mn i) (g f)
     A f        -> A (g f)
     E f        -> E (g f)
@@ -517,6 +548,8 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r) => Arbitrary (Formula n p r)
                            --
                            liftM2 Diam     arbitrary (form $ n - 1),
                            liftM2 Box      arbitrary (form $ n - 1),
+                           liftM2 IDiam    arbitrary (form $ n - 1),
+                           liftM2 IBox     arbitrary (form $ n - 1),
                            liftM2 At       arbitrary (form $ n - 1),
                            liftM2 Down     arbitrary (form $ n - 1),
                            --
@@ -545,8 +578,6 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r) => Arbitrary (Formula n p r)
     coarbitrary (D f)        = variant 14 . coarbitrary f
     coarbitrary (B f)        = variant 15 . coarbitrary f
     coarbitrary (Down x f)   = variant 16 . coarbitrary x . coarbitrary f
-    coarbitrary (Count c w i f)= variant 17 . coarbitrary c . coarbitrary w
-                                    . coarbitrary i . coarbitrary f
 
 metap_read_Formula :: (Show n, Read n, Eq n,
                        Show p, Read p, Eq p,

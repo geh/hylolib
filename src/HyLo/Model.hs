@@ -18,7 +18,7 @@ import HyLo.Test           ( UnitTest, runTest )
 import Control.Monad       ( filterM )
 import Control.Applicative ( (<$>) )
 
-import Data.Maybe ( fromMaybe, catMaybes )
+import Data.Maybe ( fromMaybe )
 
 import Data.Foldable ( Foldable, toList )
 
@@ -34,10 +34,10 @@ import Text.ParserCombinators.ReadPrec ( lift )
 import Text.ParserCombinators.ReadP ( string )
 
 import HyLo.Signature ( Signature,
-                        HasSignature(..), IsRelSym(invRel),
+                        HasSignature(..),
                         nomSymbols, propSymbols, relSymbols, merge )
 
-import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol, inv )
+import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol )
 
 import HyLo.Formula ( Formula(..), Where(..), CountOp(..) )
 import qualified HyLo.Formula as F
@@ -54,6 +54,11 @@ instance HasSignature (Model w n p r) where
     type RelsOf  (Model w n p r) = r
     getSignature = sig
 
+
+preds :: (Ord w) => Model w n p r -> r -> w -> Set w
+preds m r w = Set.fromList [ w' | w' <- Set.toList $ worlds m,
+                                  w2 <- Set.toList $ succs m r w',
+                                  w2 == w ]
 
 {- equiv defines an equivalence realtion among models. it is weaker than
    equality: two equivalent models can give rise to non-equivalent ones
@@ -166,6 +171,9 @@ instance (Ord w, Ord n, Ord p, Ord r)
     --
     (m,w) |= (Diam r f)   = or  [(m,w') |= f | w' <- toList (succs m r w)]
     (m,w) |= (Box  r f)   = and [(m,w') |= f | w' <- toList (succs m r w)]
+    --
+    (m,w) |= (IDiam r f)  = or  [(m,w') |= f | w' <- toList (preds m r w)]
+    (m,w) |= (IBox  r f)  = and [(m,w') |= f | w' <- toList (preds m r w)]
     --
     (m,_) |= (At  n f)    = (m,valN m n) |= f
     --
@@ -281,7 +289,7 @@ infix 1 `iff`
 iff :: Bool -> Bool -> Bool
 iff = (==)
 
-modelFor :: (HasSignature x,Ord (NomsOf x),IsRelSym (RelsOf x),Ord (PropsOf x))
+modelFor :: (HasSignature x,Ord (NomsOf x), Ord (RelsOf x), Ord (PropsOf x))
          => x
          -> Gen (Model Int (NomsOf x) (PropsOf x) (RelsOf x))
 modelFor x =
@@ -292,10 +300,8 @@ modelFor x =
        ps <- go (propSymbols s) (\p -> map (\a -> (p,a)) <$> sublist dom)
        ns <- go (nomSymbols  s) (\i -> (,) i <$> elements dom)
        --
-       let rsI = map (map (\(v,r,v') -> do r' <- invRel r; return (v',r',v))) rs
-       --
        return $ model (Set.fromList dom)
-                      (concat rs ++ catMaybes (concat rsI))
+                      (concat rs)
                       (concat ps)
                       (Map.fromList ns, w)
                       s
@@ -383,7 +389,7 @@ prop_axDualBD :: TestFormula -> Property
 prop_axDualBD p = mp_valid $ (B p) :<-->: (Neg $ D (Neg p))
 
 prop_axPast :: RelSymbol -> TestFormula -> Property
-prop_axPast r p = mp_valid $ (p :-->: (Box r $ Diam (inv r) p))
+prop_axPast r p = mp_valid $ (p :-->: (Box r $ IDiam r p))
 
 prop_count :: TestFormula -> Int -> Property
 prop_count f i =

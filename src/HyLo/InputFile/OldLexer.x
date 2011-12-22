@@ -9,7 +9,7 @@ import Data.Char ( isSpace )
 
 import HyLo.Signature.Simple ( PropSymbol(..),
                                NomSymbol(..),
-                               RelSymbol(..), inv )
+                               RelSymbol(..) )
 }
 
 %wrapper "posn"
@@ -38,12 +38,12 @@ hyloTokens :-
   \<$white*@rel?$white*\>   { storeValue (TokenDia . rel . dropEnds) }
   dia                       { discardValue (TokenDia defaultRel)     }
 
-  \<$white*\-@rel?$white*\> { storeValue (TokenDia . relI . tail . dropEnds) }
+  \<$white*\-@rel?$white*\> { storeValue (TokenIDia . rel . tail . dropEnds) }
 
   \[$white*@rel?$white*\]   { storeValue (TokenBox . rel . dropEnds) }
   box                       { discardValue (TokenBox defaultRel)     }
 
-  \[$white*\-@rel?$white*\] { storeValue (TokenBox . relI . tail . dropEnds) }
+  \[$white*\-@rel?$white*\] { storeValue (TokenIBox . rel . tail . dropEnds) }
 
   \:                        { discardValue TokenAt  }
   \@                        { discardValue TokenAt2 }
@@ -76,6 +76,7 @@ data Token = TokenBegin           | TokenEnd
            | TokenNeg             | TokenAnd            | TokenOr
            | TokenAt              | TokenAt2            | TokenDown
            | TokenBox  RelSymbol  | TokenDia  RelSymbol
+           | TokenIBox RelSymbol  | TokenIDia RelSymbol
            | TokenImp             | TokenDimp
            | TokenUBox            | TokenUDia
            | TokenDBox            | TokenDDia
@@ -101,6 +102,5 @@ var    = X . read
 rel  r
   | null r    = defaultRel
   | otherwise =  RelSymbol (read . tail . dropWhile isSpace $ r)
-relI   = inv . rel
 defaultRel = RelSymbol 1
 }

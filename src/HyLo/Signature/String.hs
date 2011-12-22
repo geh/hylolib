@@ -2,26 +2,17 @@
 module HyLo.Signature.String( StringSignature,
                               PropSymbol(..),
                               NomSymbol(..),
-                              RelSymbol(..), inv)
+                              RelSymbol(..) )
 
 where
 
-import HyLo.Signature ( Signature, IsRelSym(..) )
+import HyLo.Signature ( Signature )
 
 newtype PropSymbol = PropSymbol String deriving(Eq, Ord, Show, Read)
 
 newtype NomSymbol = NomSymbol String deriving(Eq, Ord, Show, Read)
 
-data RelSymbol =    RelSymbol String
-               | InvRelSymbol String
-               deriving(Eq, Ord, Show, Read)
-
-inv :: RelSymbol -> RelSymbol
-inv (   RelSymbol r) = InvRelSymbol r
-inv (InvRelSymbol r) = RelSymbol r
-
-instance IsRelSym RelSymbol where
-    invRel = Just . inv
+newtype RelSymbol = RelSymbol String deriving(Eq, Ord, Show, Read)
 
 type StringSignature = Signature NomSymbol PropSymbol RelSymbol
 

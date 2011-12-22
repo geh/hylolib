@@ -87,4 +87,3 @@ textSP (PropSymbol str) = text str
 
 textSR :: RelSymbol -> Doc
 textSR (RelSymbol str) = text str
-textSR (InvRelSymbol str) = text ('-':str)
