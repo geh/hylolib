@@ -19,7 +19,7 @@ Library
                        pretty >= 1, pretty < 2,
                        random >= 1, random < 2,
                        QuickCheck >= 1, QuickCheck < 2,
-                       uniplate >= 1.4, uniplate < 1.5
+                       uniplate >= 1.6, uniplate < 1.7
   Exposed-modules:     HyLo.Signature
                        HyLo.Signature.Simple
                        HyLo.Signature.String
