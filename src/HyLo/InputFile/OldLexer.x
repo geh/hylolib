@@ -1,6 +1,6 @@
 {
 {-# OPTIONS_GHC -w #-}
-module HyLo.InputFile.OldLexer (lexify, Token(..),
+module HyLo.InputFile.OldLexer (alexScanTokens, Token(..),
                                 FilePos, line, col)
 
 where
@@ -86,14 +86,6 @@ data Token = TokenBegin           | TokenEnd
 data FilePos = FP{line :: Int, col :: Int} deriving (Eq, Show)
 
 makeFilePos (AlexPn _ l c) = FP{line = l, col = c}
-
-lexify :: String -> [(Token, FilePos)]
-lexify str = go (alexStartPos,'\n',str)
-    where go inp@(pos,_,str) = case alexScan inp 0 of
-                                    AlexEOF                       -> []
-                                    AlexError (AlexPn _ l c, _,_) -> error $ concat ["Unknown token at line: ", show l, " col: ", show c]
-                                    AlexSkip  inp' len            -> go inp'
-                                    AlexToken inp' len act        -> act pos (take len str) : go inp'
 
 -- for building tokens which hold a value
 storeValue     mkToken alexPos v = (mkToken v, makeFilePos alexPos)

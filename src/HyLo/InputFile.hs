@@ -29,10 +29,10 @@ runParser :: State P.ParseState a -> a
 runParser r = evalState r P.initParseState
 
 parse :: String -> InputFile
-parse = P.theory . runParser . P.parse . L.lexify
+parse = P.theory . runParser . P.parse . L.alexScanTokens
 
 myparse :: String -> P.ParseOutput
-myparse = runParser . P.parse . L.lexify
+myparse = runParser . P.parse . L.alexScanTokens
 
 write :: (Show n, Show p, Show r) => [Formula n p r] -> String
 write input = unlines $ "{":addSemicolon (map show input) ++ ["}"]
@@ -42,7 +42,7 @@ write input = unlines $ "{":addSemicolon (map show input) ++ ["}"]
 type OldInputFile = [Formula Simple.NomSymbol Simple.PropSymbol Simple.RelSymbol]
 
 parseOldFormat :: String -> OldInputFile
-parseOldFormat = Old.P.parse . Old.L.lexify
+parseOldFormat = Old.P.parse . Old.L.alexScanTokens
 
 
 -- -------------------
