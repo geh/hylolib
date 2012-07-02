@@ -1,4 +1,4 @@
-module HyLo.Model.PrettyPrint ( toDot, toDotStr )
+module HyLo.Model.PrettyPrint ( toDot, toDotStr, toDotFrame )
 
 where
 
@@ -87,3 +87,31 @@ textSP (PropSymbol str) = text str
 
 textSR :: RelSymbol -> Doc
 textSR (RelSymbol str) = text str
+
+toDotFrame :: (Show w, Show n, Show p, Show r, Ord w) => Model w n p r -> String
+toDotFrame m = render dotDoc
+    where dotDoc  = text "digraph M" <+> lbrace $+$ (nest 2 $ vcat [
+                          text "node [fontname=helvetica];",
+                          (vcat $ map nodeDef ws),
+                          empty,
+                          text "edge [fontname=helvetica];",
+                          (vcat [relDef w r v | r <- rs,
+                                                w <- ws,
+                                                v <- toList $ succs m r w])]
+                      ) $+$
+                    rbrace
+          nodeDef w = textS w
+          relDef w r v = textS w <+> text "->" <+> textS v <+>
+                         labIfNeeded r <> semi
+          labIfNeeded  = if gt1 rs
+                          then \r -> brackets $
+                                 text "label =" <> doubleQuotes (textS r)
+                          else const empty
+          --
+          ws = toList . worlds $ m
+          rs = toList . relSymbols . getSignature $ m
+          --
+          gt1 (_:_:_) = True
+          gt1 _       = False
+
+
