@@ -572,12 +572,16 @@ instance (Arbitrary n, Arbitrary p, Arbitrary r) => Arbitrary (Formula n p r)
     coarbitrary (l :<-->: r) = variant 8  . coarbitrary l . coarbitrary r
     coarbitrary (Diam r f)   = variant 9  . coarbitrary r . coarbitrary f
     coarbitrary (Box  r f)   = variant 10 . coarbitrary r . coarbitrary f
-    coarbitrary (At   i f)   = variant 11 . coarbitrary i . coarbitrary f
-    coarbitrary (A f)        = variant 12 . coarbitrary f
-    coarbitrary (E f)        = variant 13 . coarbitrary f
-    coarbitrary (D f)        = variant 14 . coarbitrary f
-    coarbitrary (B f)        = variant 15 . coarbitrary f
-    coarbitrary (Down x f)   = variant 16 . coarbitrary x . coarbitrary f
+    coarbitrary (IDiam r f)  = variant 11 . coarbitrary r . coarbitrary f
+    coarbitrary (IBox  r f)  = variant 12 . coarbitrary r . coarbitrary f
+    coarbitrary (At   i f)   = variant 13 . coarbitrary i . coarbitrary f
+    coarbitrary (A f)        = variant 14 . coarbitrary f
+    coarbitrary (E f)        = variant 15 . coarbitrary f
+    coarbitrary (D f)        = variant 16 . coarbitrary f
+    coarbitrary (B f)        = variant 17 . coarbitrary f
+    coarbitrary (Down x f)   = variant 18 . coarbitrary x . coarbitrary f
+    coarbitrary (Count c w i f) = variant 19 . coarbitrary c . coarbitrary w
+                                    . coarbitrary i . coarbitrary f
 
 metap_read_Formula :: (Show n, Read n, Eq n,
                        Show p, Read p, Eq p,
