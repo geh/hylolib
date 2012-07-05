@@ -1,4 +1,4 @@
-{-# OPTIONS_GHC -fglasgow-exts #-}
+{-# LANGUAGE GeneralizedNewtypeDeriving #-}
 module HyLo.Signature.Simple( SimpleSignature,
                               PropSymbol(..),
                               NomSymbol(..),

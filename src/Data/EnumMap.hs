@@ -1,4 +1,4 @@
-{-# OPTIONS_GHC -fglasgow-exts #-}
+{-# LANGUAGE GeneralizedNewtypeDeriving #-}
 module Data.EnumMap ( EnumMap,
                       empty,
                       insert, insertWith, insertLookupWithKey,

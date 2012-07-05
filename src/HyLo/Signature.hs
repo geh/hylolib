@@ -12,8 +12,6 @@ module HyLo.Signature( Signature, emptySignature, buildSignature,
 
 where
 
-import Data.Maybe ( isJust )
-
 import Data.Monoid ( Monoid(..) )
 
 import Data.Set ( Set )
