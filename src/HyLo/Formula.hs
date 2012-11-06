@@ -110,7 +110,7 @@ compareWith (:/=:) = (/=)
 
 cmpListLen :: CountOp -> [a] -> Int -> Bool
 cmpListLen (:>=:) xs i = not . null $ drop i (undefined:xs)
-cmpListLen (:<=:) xs i = (i >= 0) && (null $ drop i xs)
+cmpListLen (:<=:) xs i = (i >= 0) && null (drop i xs)
 cmpListLen (:>:)  xs i = (i <  0) || (not . null $ drop i xs)
 cmpListLen (:<:)  xs i = null $ drop i (undefined:xs)
 cmpListLen (:=:)  xs i = (i >= 0) && (singleton . drop i $ undefined:xs)

@@ -111,9 +111,9 @@ done mesg ntest indent stamps =
   --
   display []  = ".\n"
   display [x] = " (" ++ x ++ ").\n"
-  display xs  = ".\n" ++ unlines (map (\s -> blank ++ s ++ ".") $ xs)
+  display xs  = ".\n" ++ unlines (map (\s -> blank ++ s ++ ".") xs)
   --
-  blank = take indent (repeat ' ')
+  blank = replicate indent ' '
   --
   pairLength xss@(xs:_) = (length xss, xs)
   pairLength _          = error "pairLength: can't happen!"

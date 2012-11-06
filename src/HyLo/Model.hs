@@ -158,8 +158,8 @@ instance (Ord w, Ord n, Ord p, Ord r)
     (_,_) |= Top          = True
     (_,_) |= Bot          = False
     --
-    (m,w) |= (Prop p)     = w `Set.member` (valP m p)
-    (m,w) |= (Nom  n)     = w == (valN m n)
+    (m,w) |= (Prop p)     = w `Set.member` valP m p
+    (m,w) |= (Nom  n)     = w == valN m n
     --
     (m,w) |= (Neg f)      = (m,w) |/= f
     --
@@ -389,13 +389,13 @@ prop_axDualBD :: TestFormula -> Property
 prop_axDualBD p = mp_valid $ (B p) :<-->: (Neg $ D (Neg p))
 
 prop_axPast :: RelSymbol -> TestFormula -> Property
-prop_axPast r p = mp_valid $ (p :-->: (Box r $ IDiam r p))
+prop_axPast r p = mp_valid $ p :-->: (Box r $ IDiam r p)
 
 prop_count :: TestFormula -> Int -> Property
 prop_count f i =
      forAll (modelFor f) $ \m ->
          forAll (worldOf m) $ \w ->
-            ( ((f `countInModel` m) == i) `iff` ((m,w) |= ( Count (:=:) Global i f )) )
+            ( ((f `countInModel` m) == i) `iff` ((m,w) |= Count (:=:) Global i f ) )
 
 
 mp_valid :: TestFormula -> Property
