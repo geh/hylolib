@@ -2,19 +2,13 @@ module HyLo.Model ( Model, worlds, succs, valP, valN,
                     model, equiv, expand, setSignature, (??),
                     removeWorld, removeWorlds, countInModel,
                     namesOf, propsOf,
-                    ModelsRel(..), (|/=),
-                    --
-                    modelFor, worldOf, iff,
-                    unit_tests
+                    ModelsRel(..), (|/=)
 )
 
 where
 
 import Prelude hiding ( (!!) )
 
-import Test.QuickCheck     ( Arbitrary(..), Gen, Property,
-                             elements, forAll, (==>) )
-import HyLo.Test           ( UnitTest, runTest )
 import Control.Monad       ( filterM )
 import Control.Applicative ( (<$>) )
 
@@ -24,7 +18,6 @@ import Data.Foldable ( Foldable, toList )
 
 import Data.Map ( Map )
 import qualified Data.Map as Map
-import Data.Map.Arbitrary()
 
 import Data.Set ( Set )
 import qualified Data.Set as Set
@@ -268,161 +261,4 @@ propsOf w m = [p | p <- toList . propSymbols . getSignature $ m,
 countInModel :: (Ord w, Ord n, Ord p, Ord r) => F.Formula n p r -> Model w n p r -> Int
 countInModel f m = length [ w | w <- toList (worlds m), (m,w) |= f ]
 
--- -----------------------------
--- QuickCheck stuff
--- -----------------------------
 
-instance (Ord w, Ord n, Ord p, Ord r,
-          Arbitrary w, Arbitrary n, Arbitrary p, Arbitrary r)
-      => Arbitrary (Model w n p r) where
-    arbitrary = do (w,ws)       <- arbitrary -- carrier set must be non-empty
-                   (rs,ps,ns,s) <- arbitrary
-                   return $ Model (w `Set.insert` ws) rs ps ns s
-    --
-    coarbitrary (Model w r p n s) = coarbitrary w .
-                                    coarbitrary r .
-                                    coarbitrary p .
-                                    coarbitrary n .
-                                    coarbitrary s
-
-infix 1 `iff`
-iff :: Bool -> Bool -> Bool
-iff = (==)
-
-modelFor :: (HasSignature x,Ord (NomsOf x), Ord (RelsOf x), Ord (PropsOf x))
-         => x
-         -> Gen (Model Int (NomsOf x) (PropsOf x) (RelsOf x))
-modelFor x =
-    do (w,ws) <- arbitrary -- carrier set must be non empty
-       let dom     =  w:ws
-           s       = getSignature x
-       rs <- go (relSymbols  s) (\r -> sublist [(v,r,v') | v <- dom, v' <- dom])
-       ps <- go (propSymbols s) (\p -> map (\a -> (p,a)) <$> sublist dom)
-       ns <- go (nomSymbols  s) (\i -> (,) i <$> elements dom)
-       --
-       return $ model (Set.fromList dom)
-                      (concat rs)
-                      (concat ps)
-                      (Map.fromList ns, w)
-                      s
-  where go ::  Set a -> (a -> Gen b) -> Gen [b]
-        go c p = mapM p (Set.toList c)
-        --
-        sublist :: [a] -> Gen [a]
-        sublist = filterM (const arbitrary)
-
-worldOf :: Model w n p r -> Gen w
-worldOf m = elements (Set.toList $ worlds m)
-
-type TestModel     = Model Int NomSymbol PropSymbol RelSymbol
-type TestFormula   = F.Formula NomSymbol PropSymbol RelSymbol
-type TestSignature = Signature NomSymbol PropSymbol RelSymbol
-
-prop_equiv_ref :: TestModel -> Bool
-prop_equiv_ref m = m `equiv` m
-
-prop_read_equiv :: TestModel -> Bool
-prop_read_equiv m = (read . show $ m) `equiv` m
-
-prop_lem ::  TestFormula -> Property
-prop_lem f = forAll (modelFor f) $ \m ->
-               forAll (worldOf m) $ \w ->
-                 (m,w) |= f || (m,w) |= Neg f
-
-prop_neg :: TestModel ->  TestFormula -> Property
-prop_neg m f = forAll (worldOf m) $ \w ->
-                 (m,w) |/= f || (m,w) |/= Neg f
-
-prop_nnfPreservesSat :: TestFormula -> Property
-prop_nnfPreservesSat f = forAll (modelFor f) $ \m ->
-                           forAll (worldOf m) $ \w ->
-                             (m,w) |= f == (m,w) |= F.nnf f
-
-prop_expandDoesNotChangePrev :: TestFormula -> TestSignature -> Property
-prop_expandDoesNotChangePrev f s = forAll (modelFor f) $ \m ->
-                                     forAll (worldOf m) $ \w ->
-                                       (m,w) |= f == (expand s m,w) |= f
-
-prop_removeWorlds :: TestModel -> Property
-prop_removeWorlds m =
-  Set.size (worlds m) > 1 ==> forAll (worldOf m) $ \w ->
-    let m' = removeWorld w m in
-     and [s == sig m',
-          not $ w `Set.member` worlds m',
-          all (not . (w `Set.member`) . valP m') (toList . propSymbols $ s),
-          all (not . (w ==) . valN m') (toList . nomSymbols $ s),
-          all (not . (w `Set.member`) . uncurry (succs m'))
-              [(r,w') | r <- toList (relSymbols s), w' <- toList (worlds m')]
-         ]
-    where s = sig m
-
-prop_axK :: RelSymbol -> TestFormula -> TestFormula -> Property
-prop_axK r p q = mp_valid $ (Box r $ p :-->: q) :-->: (Box r p) :-->: (Box r q)
-
-prop_axKAt :: NomSymbol -> TestFormula -> TestFormula -> Property
-prop_axKAt i p q = mp_valid $ (At i $ p :-->: q) :-->: (At i p) :-->: (At i q)
-
-prop_axKDown :: NomSymbol -> TestFormula -> TestFormula -> Property
-prop_axKDown x p q = mp_valid $ (Down x $ p :-->: q) :-->:
-                                (Down x p) :-->: (Down x q)
-
-prop_axKA:: TestFormula -> TestFormula -> Property
-prop_axKA p q = mp_valid $ (A $ p :-->: q) :-->: (A p) :-->: (A q)
-
-prop_axKB:: TestFormula -> TestFormula -> Property
-prop_axKB p q = mp_valid $ (B $ p :-->: q) :-->: (B p) :-->: (B q)
-
-prop_axDualBoxDiam :: RelSymbol -> TestFormula -> Property
-prop_axDualBoxDiam r p = mp_valid $ (Box r p) :<-->: (Neg $ Diam r (Neg p))
-
-
-prop_axSelfDualAt :: NomSymbol -> TestFormula -> Property
-prop_axSelfDualAt i p = mp_valid $ (At i p) :<-->: (Neg $ At i (Neg p))
-
-prop_axSelfDualDown :: NomSymbol -> TestFormula -> Property
-prop_axSelfDualDown x p = mp_valid $ (Down x p) :<-->: (Neg $ Down x (Neg p))
-
-prop_axDualAE :: TestFormula -> Property
-prop_axDualAE p = mp_valid $ (A p) :<-->: (Neg $ E (Neg p))
-
-prop_axDualBD :: TestFormula -> Property
-prop_axDualBD p = mp_valid $ (B p) :<-->: (Neg $ D (Neg p))
-
-prop_axPast :: RelSymbol -> TestFormula -> Property
-prop_axPast r p = mp_valid $ p :-->: (Box r $ IDiam r p)
-
-prop_count :: TestFormula -> Int -> Property
-prop_count f i =
-     forAll (modelFor f) $ \m ->
-         forAll (worldOf m) $ \w ->
-            ( ((f `countInModel` m) == i) `iff` ((m,w) |= Count (:=:) Global i f ) )
-
-
-mp_valid :: TestFormula -> Property
-mp_valid f = forAll (modelFor f) $ \m ->
-               forAll (worldOf m) $ \w ->
-                  (m,w) |= f
-
-
-unit_tests :: UnitTest
-unit_tests = [
-    ("equiv is reflexive",     runTest prop_equiv_ref),
-    ("read/show modulo equiv", runTest prop_read_equiv),
-    ("law of excluded middle", runTest prop_lem),
-    ("closed under negation",  runTest prop_neg),
-    ("nnf preserves sat",      runTest prop_nnfPreservesSat),
-    ("expand preserves prev",  runTest prop_expandDoesNotChangePrev),
-    ("removeWorlds works",     runTest prop_removeWorlds),
-    ("axiom K",                runTest prop_axK),
-    ("axiom K@",               runTest prop_axKAt),
-    ("axiom KDown",            runTest prop_axKDown),
-    ("axiom KA",               runTest prop_axKA),
-    ("axiom KB",               runTest prop_axKB),
-    ("axiom dual [] - <>",     runTest prop_axDualBoxDiam),
-    ("axiom self-dual-@",      runTest prop_axSelfDualAt),
-    ("axiom self-dual-down",   runTest prop_axSelfDualDown),
-    ("axiom dual A - E",       runTest prop_axDualAE),
-    ("axiom dual B - D",       runTest prop_axDualBD),
-    ("axiom past",             runTest prop_axPast),
-    ("count worlds",           runTest prop_count)
-  ]

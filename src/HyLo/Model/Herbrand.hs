@@ -1,10 +1,6 @@
 module HyLo.Model.Herbrand( HerbrandModel, herbrand, inducedModel,
-                            expand, removeWorld,
-                            unit_tests )
+                            expand, removeWorld)
 where
-
-import Test.QuickCheck ( Arbitrary(..), Property, (==>) )
-import HyLo.Test       ( UnitTest, runTest )
 
 import Data.Set ( Set )
 import qualified Data.Set as Set
@@ -109,65 +105,4 @@ addEquiv (a,b) mf@(MF m) = case compare a b of
                          Nothing -> MF (Map.insert x y m)
                          Just z  -> addEquiv (repr mf y, repr mf z) mf
 
--- -----------------------
--- QuickCheck stuff
--- -----------------------
 
-instance (Arbitrary n, Arbitrary p, Arbitrary r, Ord n, Ord p, Ord r)
-      => Arbitrary (HerbrandModel n p r) where
-    arbitrary = do es <- arbitrary
-                   ps <- arbitrary
-                   rs <- arbitrary
-                   s  <- arbitrary
-                   return $ H es ps rs s
-    coarbitrary (H es ps rs s) = coarbitrary (Set.size es) .
-                                 coarbitrary (Set.size ps) .
-                                 coarbitrary (Set.size rs) .
-                                 coarbitrary s
-
-instance (Show n, Show p, Show r) => Show (HerbrandModel n p r) where
-    show (H ns pr rs s) = unwords ["H", show ns, show pr, show rs, show s]
-
-instance (Read n, Read p, Read r, Ord n, Ord p, Ord r)
-      => Read (HerbrandModel n p r) where
-    readPrec = do 'H' <- get
-                  blanks
-                  ns <- readPrec
-                  blanks
-                  ps <- readPrec
-                  blanks
-                  rs <- readPrec
-                  blanks
-                  s  <- readPrec
-                  return $ H ns ps rs s
-        where blanks = lift skipSpaces
-
-
-type TestHerbrandModel = HerbrandModel NomSymbol PropSymbol RelSymbol
-
-prop_sets_are_true :: Set (NomSymbol, NomSymbol)
-                   -> Set (NomSymbol, PropSymbol)
-                   -> Set (NomSymbol, RelSymbol, NomSymbol)
-                   -> Bool
-prop_sets_are_true es ps rs =
-    and $ [m |= At i (Nom j)          | (i,j)   <- Set.toList es] ++
-          [m |= At i (Prop p)         | (i,p)   <- Set.toList ps] ++
-          [m |= At i (Diam r $ Nom j) | (i,r,j) <- Set.toList rs]
-  where m = herbrand es ps rs
-
-
-prop_expandAlmostCommutes :: TestHerbrandModel
-                          -> Signature NomSymbol PropSymbol RelSymbol
-                          -> Property
-prop_expandAlmostCommutes h s = Set.null (nomSymbols s) ==>
-                  inducedModel (expand s h) `equiv` M.expand s (inducedModel h)
-
-
-prop_readShow :: TestHerbrandModel -> Bool
-prop_readShow h = inducedModel h `equiv` (inducedModel . read . show $ h)
-
-unit_tests :: UnitTest
-unit_tests = [
-  ("read/show - HerbrandModel",           runTest prop_readShow),
-  ("forms in sets are true",              runTest prop_sets_are_true),
-  ("expand/inducedModel almost commutes", runTest prop_expandAlmostCommutes)]

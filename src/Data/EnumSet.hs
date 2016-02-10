@@ -73,13 +73,4 @@ instance Show a => Show (EnumSet a) where
 instance Read a => Read (EnumSet a) where
     readsPrec p = map (\(a,s) -> (ES a,s)) . readsPrec p
 
--- ---------------------
--- Typeable instances
--- ---------------------
 
-instance Typeable1 EnumSet where
-    typeOf1 _ = mkTyConApp enumMapTc []
-        where enumMapTc = mkTyCon "Data.EnumSet"
-
-instance Typeable a => Typeable (EnumSet a) where
-    typeOf = typeOfDefault

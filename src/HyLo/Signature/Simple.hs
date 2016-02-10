@@ -2,14 +2,10 @@
 module HyLo.Signature.Simple( SimpleSignature,
                               PropSymbol(..),
                               NomSymbol(..),
-                              RelSymbol(..),
-                              --
-                              unit_tests )
+                              RelSymbol(..) )
 
 where
 
-import Test.QuickCheck ( Arbitrary(..), oneof, variant )
-import HyLo.Test       ( UnitTest, runTest )
 import Control.Monad   ( liftM )
 
 import HyLo.Signature ( Signature )
@@ -18,7 +14,7 @@ import Text.Read ( Read(..) )
 import Text.ParserCombinators.ReadPrec( get, (<++) )
 
 
-newtype PropSymbol = PropSymbol Int deriving(Eq, Ord, Enum, Arbitrary)
+newtype PropSymbol = PropSymbol Int deriving(Eq, Ord, Enum)
 
 instance Show PropSymbol where
     showsPrec _ (PropSymbol i) = ('P':) . shows i
@@ -41,7 +37,7 @@ instance Read NomSymbol where
     readPrec = (do 'N' <- get; N `liftM` readPrec)
            <++ (do 'X' <- get; X `liftM` readPrec)
 
-newtype RelSymbol =    RelSymbol Int      deriving(Eq, Ord, Arbitrary)
+newtype RelSymbol =    RelSymbol Int      deriving(Eq, Ord)
 
 instance Show RelSymbol where
     showsPrec _ (   RelSymbol i) =          ('R':) . shows i
@@ -51,24 +47,4 @@ instance Read RelSymbol where
 
 type SimpleSignature = Signature NomSymbol PropSymbol RelSymbol
 
-instance Arbitrary NomSymbol where
-    arbitrary = oneof [N `liftM` arbitrary, X `liftM` arbitrary]
-    --
-    coarbitrary (N i) = variant 0 . coarbitrary i
-    coarbitrary (X i) = variant 1 . coarbitrary i
 
-prop_read_PropSymbol :: PropSymbol -> Bool
-prop_read_PropSymbol p = p == (read . show $ p)
-
-prop_read_NomSymbol  :: NomSymbol -> Bool
-prop_read_NomSymbol  i = i == (read . show $ i)
-
-prop_read_RelSymbol  :: RelSymbol -> Bool
-prop_read_RelSymbol  r = r == (read . show $ r)
-
-unit_tests :: UnitTest
-unit_tests = [
-    ("read/show - PropSymbol", runTest prop_read_PropSymbol),
-    ("read/show - NomSymbol",  runTest prop_read_NomSymbol),
-    ("read/show - RelSymbol",  runTest prop_read_RelSymbol)
-  ]

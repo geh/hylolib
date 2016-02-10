@@ -6,9 +6,8 @@ module HyLo.Signature( Signature, emptySignature, buildSignature,
                        merge, commonSig,
                        relSymbols, propSymbols, nomSymbols,
                        isSubsignatureOf,
-                       HasSignature(..),
-                       --
-                       unit_tests )
+                       HasSignature(..)
+)
 
 where
 
@@ -17,11 +16,7 @@ import Data.Monoid ( Monoid(..) )
 import Data.Set ( Set )
 import qualified Data.Set as Set
 
-import Test.QuickCheck ( Arbitrary(..), Property, (==>) )
-import HyLo.Test       ( UnitTest, runTest )
 import Control.Monad   ( liftM3 )
-
-import Data.Set.Arbitrary()
 
 data Signature n p r = Sig{nomSymbols  :: Set n,
                            propSymbols :: Set p,
@@ -101,45 +96,4 @@ instance (Ord n, Ord p, Ord r) => Monoid (Signature n p r) where
     mempty  = emptySignature
     mappend = merge
 
--- ----------------------
--- QuickCheck stuff
--- ----------------------
 
-instance (Arbitrary n, Ord n, Arbitrary p, Ord p, Arbitrary r, Ord r)
-      => Arbitrary (Signature n p r) where
-    arbitrary = liftM3 buildSignature arbitrary arbitrary arbitrary
-    --
-    coarbitrary (Sig n p r) = coarbitrary n . coarbitrary p . coarbitrary r
-
-
-type TestNom  = Int
-type TestProp = [Int]
-type TestRel  = [[Int]]
-type TestSig = Signature TestNom TestProp TestRel
-
-prop_add_del_nom :: TestNom -> TestSig -> Property
-prop_add_del_nom n s = not (n `Set.member` nomSymbols s) ==> s == add_del s
-    where add_del = delNomFromSig n . addNomToSig n
-
-prop_add_del_prop :: TestProp -> TestSig -> Property
-prop_add_del_prop p s = not (p `Set.member` propSymbols s) ==> s == add_del s
-    where add_del = delPropFromSig p . addPropToSig p
-
-prop_add_del_rel :: TestRel -> TestSig -> Property
-prop_add_del_rel r s = not (r `Set.member` relSymbols s) ==> s == add_del s
-    where add_del = delRelFromSig r . addRelToSig r
-
-prop_commonSig_id :: TestSig -> Bool
-prop_commonSig_id s = commonSig s s == s
-
-prop_commonSig_incl :: TestSig -> TestSig -> Bool
-prop_commonSig_incl s1 s2 = ss `isSubsignatureOf` s1 && ss `isSubsignatureOf` s2
-    where ss = commonSig s1 s2
-
-unit_tests :: UnitTest
-unit_tests = [
-    ("add/del nom",         runTest prop_add_del_nom),
-    ("add/del prop",        runTest prop_add_del_prop),
-    ("add/del rel",         runTest prop_add_del_rel),
-    ("commonSig id",        runTest prop_commonSig_id),
-    ("commonSig inclusion", runTest prop_commonSig_incl)]

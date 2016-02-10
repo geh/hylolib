@@ -77,16 +77,4 @@ instance (Show a, Show b) => Show (EnumMap a b) where
 instance (Read a, Read b) => Read (EnumMap a b) where
     readsPrec p = map (\(a,s) -> (EM a,s)) . readsPrec p
 
--- ---------------------
--- Typeable instances
--- ---------------------
 
-instance Typeable2 EnumMap where
-    typeOf2 _ = mkTyConApp enumMapTc []
-        where enumMapTc = mkTyCon "Data.EnumMap"
-
-instance Typeable a => Typeable1 (EnumMap a) where
-    typeOf1 = typeOf1Default
-
-instance (Typeable a, Typeable b) => Typeable (EnumMap a b) where
-    typeOf = typeOfDefault

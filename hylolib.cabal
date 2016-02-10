@@ -9,8 +9,6 @@ Build-Type:          Simple
 Cabal-Version:       >= 1.2.3
 Category:            Theorem Provers
 
-Extra-source-files:  unit-tests/hylolib-testsuite.hs
-
 Library
   Build-Depends:       base >= 4, base < 5,
                        containers < 1,
@@ -18,7 +16,6 @@ Library
                        mtl >= 2, mtl < 3,
                        pretty >= 1, pretty < 2,
                        random >= 1, random < 2,
-                       QuickCheck >= 1, QuickCheck < 2,
                        uniplate >= 1.6, uniplate < 1.7
   Exposed-modules:     HyLo.Signature
                        HyLo.Signature.Simple
@@ -34,11 +31,8 @@ Library
                        HyLo.Model.Herbrand
                        HyLo.Model.PrettyPrint
                        HyLo.Util
-                       HyLo.Test
                        Data.EnumSet
                        Data.EnumMap
-                       Data.Map.Arbitrary
-                       Data.Set.Arbitrary
   Other-modules:       
   Extensions:          GADTs
                        ScopedTypeVariables

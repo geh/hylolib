@@ -1,6 +1,5 @@
 module HyLo.Formula.Rewrite ( Rewr(..),
-                              pnf, simplify,
-                              HyLo.Formula.Rewrite.unit_tests )
+                              pnf, simplify )
 
 where
 
@@ -15,10 +14,7 @@ import Text.ParserCombinators.ReadP    ( string )
 
 import qualified Data.Generics.UniplateStr as Uniplate
 
-import HyLo.Test
 import HyLo.Signature.Simple ( PropSymbol )
-import HyLo.Model hiding ( unit_tests )
-import Test.QuickCheck
 
 data Rewr prop = Orig prop | Rewr Int
                deriving (Eq, Ord)
@@ -316,42 +312,3 @@ simplify = Uniplate.rewrite simpl
           orient _                  = Nothing
 
 
--- QuickCheck stuff
-instance Arbitrary prop => Arbitrary (Rewr prop) where
-    arbitrary = oneof [Orig `liftM` arbitrary,
-                       Rewr `liftM` arbitrary]
-    --
-    coarbitrary (Orig prop) = variant 0 . coarbitrary prop
-    coarbitrary (Rewr i)    = variant 1 . coarbitrary i
-
-prop_read_Rewr :: Rewr PropSymbol -> Bool
-prop_read_Rewr p = p == (read . show $ p)
-
-prop_read_RewrRewr :: Rewr (Rewr PropSymbol) -> Bool
-prop_read_RewrRewr p = p == (read . show $ p)
-
-prop_simplifyIsSound :: TestFormula -> Property
-prop_simplifyIsSound f = forAll (modelFor f) $ \m ->
-                           forAll (worldOf m) $ \w ->
-                              (m,w) |= f `iff` (m,w) |= f'
-    where f' = simplify f
-
-prop_addBndInfo :: TestFormula -> Bool
-prop_addBndInfo f = null [i | Free  i <- boundVars f'] &&
-                    null [i | Bound i <- freeVars  f']
-    where f' = addBndInfo f
-
-prop_removeBndInfo :: TestFormula -> Bool
-prop_removeBndInfo f = f == (removeBndInfo $ addBndInfo f)
-
--- these properties are assumed to hold by the rewritings
-precond_topBotSmall :: TestFormula -> Property
-precond_topBotSmall f = (f `notElem` [Top,Bot]) ==> (f > Top && f > Bot)
-
-unit_tests :: UnitTest
-unit_tests = [("read/show Rewr",            runTest prop_read_Rewr),
-              ("read/show Rewr Rewr",       runTest prop_read_RewrRewr),
-              ("simplify is sound",         runTest prop_simplifyIsSound),
-              ("addBndInfo binds ok",       runTest prop_addBndInfo),
-              ("rmBndInfo.addBndInfo ==id", runTest prop_removeBndInfo),
-              ("precond: top-bot small",    runTest precond_topBotSmall)]
