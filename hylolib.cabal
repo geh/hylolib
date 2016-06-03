@@ -1,16 +1,20 @@
 Name:                hylolib
-Version:             1.4.0
+Version:             1.5.0
 Synopsis:            Tools for hybrid logics related programs
 License:             GPL
 License-file:        LICENSE
 Author:              Daniel Gorin
 Maintainer:          dgorin@dc.uba.ar
 Build-Type:          Simple
-Cabal-Version:       >= 1.2.3
+Cabal-Version:       >= 1.22
 Category:            Theorem Provers
+source-repository head
+    type:     darcs
+    location: http://hub.darcs.net/gh/hylolib
 
 Library
-  Build-Depends:       base >= 4, base < 5,
+  Default-language:    Haskell2010
+  Build-Depends:       base >= 4.8, base < 5,
                        containers < 1,
                        array < 1,
                        mtl >= 2, mtl < 3,
@@ -34,7 +38,7 @@ Library
                        Data.EnumSet
                        Data.EnumMap
   Other-modules:       
-  Extensions:          GADTs
+  Default-extensions:  GADTs
                        ScopedTypeVariables
                        MultiParamTypeClasses
                        FunctionalDependencies
