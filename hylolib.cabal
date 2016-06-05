@@ -4,7 +4,7 @@ Synopsis:            Tools for hybrid logics related programs
 License:             GPL
 License-file:        LICENSE
 Author:              Daniel Gorin
-Maintainer:          dgorin@dc.uba.ar
+Maintainer:          guillaumh@gmail.com
 Build-Type:          Simple
 Cabal-Version:       >= 1.22
 Category:            Theorem Provers
