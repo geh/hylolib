@@ -1,5 +1,5 @@
 Name:                hylolib
-Version:             1.5.0
+Version:             1.5.1
 Synopsis:            Tools for hybrid logics related programs
 License:             GPL
 License-file:        LICENSE
@@ -49,4 +49,3 @@ Library
                        TypeFamilies
   hs-source-dirs:      src
   ghc-options:         -Wall -O2
-  ghc-prof-options:    -auto-all
