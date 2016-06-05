@@ -26,8 +26,8 @@ toDotStr m = render dotDoc
           nodeDef w = textSN w <+> (brackets $
                         text "label = " <>
                          (doubleQuotes $
-                            (braces . hsep . punctuate comma $ map textSN $ namesOf w m) <> text "\\n" <>
-                            (braces . hsep . punctuate comma $ map textSP $ propsOf w m)    )) <>
+                            (hsep . punctuate comma $ map textSN $ namesOf w m) <> text "\\n" <>
+                            (hsep . punctuate comma $ map textSP $ propsOf w m)    )) <>
                       semi
           relDef w r v = textSN w <+> text "->" <+> textSN v <+>
                          labIfNeeded r <> semi
