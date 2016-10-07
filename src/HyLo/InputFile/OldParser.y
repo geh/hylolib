@@ -55,9 +55,11 @@ import HyLo.Formula as Formula ( Formula(..) )
              dimp            { (TokenDimp     , _) }
              imp             { (TokenImp      , _) }
              box             { (TokenBox $$   , _) }
+             ibox            { (TokenIBox $$  , _) }
              ubox            { (TokenUBox     , _) }
              dbox            { (TokenDBox     , _) }
              dia             { (TokenDia $$   , _) }
+             idia            { (TokenIDia $$  , _) }
              udia            { (TokenUDia     , _) }
              ddia            { (TokenDDia     , _) }
              '('             { (TokenOB       , _) }
@@ -68,7 +70,7 @@ import HyLo.Formula as Formula ( Formula(..) )
 %right dimp
 %left or
 %left and
-%left box ubox dbox dia udia ddia neg
+%left box ibox ubox dbox dia idia udia ddia neg
 %right down
 %right at
 
@@ -92,9 +94,11 @@ Formula :
 | nom                              { Nom  $1      }
 | prop                             { Prop $1      }
 | dia    Formula                   { Diam $1 $2   }
+| idia    Formula                  { IDiam $1 $2  }
 | udia   Formula                   { E $2         }
 | ddia   Formula                   { D $2         }
 | box    Formula                   { Box $1 $2    }
+| ibox    Formula                  { IBox $1 $2   }
 | ubox Formula                     { A $2         }
 | dbox   Formula                   { B $2         }
 | Formula dimp Formula             { $1 :<-->: $3 }
