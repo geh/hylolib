@@ -14,11 +14,6 @@ import Prelude hiding ( lookup, null )
 import Data.IntMap ( IntMap )
 import qualified Data.IntMap as IntMap
 
-import Data.Foldable ( Foldable )
-import Data.Monoid   ( Monoid )
-import Data.Typeable
-
-
 newtype EnumMap a b = EM{unEM :: IntMap b}
                       deriving ( Eq,
                                  Ord,

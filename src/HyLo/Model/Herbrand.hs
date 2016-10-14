@@ -8,19 +8,14 @@ import qualified Data.Set as Set
 import Data.Map ( Map )
 import qualified Data.Map as Map
 
-import Data.Foldable ( Foldable, foldMap, toList )
-
-import Text.Read ( Read(..), get, lift )
-import Text.ParserCombinators.ReadP ( skipSpaces )
+import Data.Foldable ( toList )
 
 import HyLo.Formula ( Formula(At, Nom, Prop, Diam) )
 
-import HyLo.Model ( Model, ModelsRel(..), model, equiv )
-import qualified HyLo.Model as M
+import HyLo.Model ( Model, ModelsRel(..), model )
 
 import HyLo.Signature ( HasSignature(..), Signature, merge,
                         nomSymbols, delNomFromSig )
-import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol )
 
 data HerbrandModel n p r where
     H :: (Ord n, Ord p, Ord r)

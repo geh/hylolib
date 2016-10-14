@@ -9,12 +9,9 @@ where
 
 import Prelude hiding ( (!!) )
 
-import Control.Monad       ( filterM )
-import Control.Applicative ( (<$>) )
-
 import Data.Maybe ( fromMaybe )
 
-import Data.Foldable ( Foldable, toList )
+import Data.Foldable ( toList )
 
 import Data.Map ( Map )
 import qualified Data.Map as Map
@@ -30,9 +27,7 @@ import HyLo.Signature ( Signature,
                         HasSignature(..),
                         nomSymbols, propSymbols, relSymbols, merge )
 
-import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol )
-
-import HyLo.Formula ( Formula(..), Where(..), CountOp(..) )
+import HyLo.Formula ( Formula(..), Where(..) )
 import qualified HyLo.Formula as F
 
 data Model w n p r = Model{worlds :: Set w,

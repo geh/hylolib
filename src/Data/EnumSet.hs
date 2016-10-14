@@ -13,10 +13,6 @@ import Prelude hiding ( null )
 import Data.IntSet ( IntSet )
 import qualified Data.IntSet as IntSet
 
-import Data.Monoid   ( Monoid )
-import Data.Typeable
-
-
 newtype EnumSet a = ES{unES :: IntSet}
                     deriving ( Eq,
                                Ord,

@@ -11,12 +11,8 @@ module HyLo.Signature( Signature, emptySignature, buildSignature,
 
 where
 
-import Data.Monoid ( Monoid(..) )
-
 import Data.Set ( Set )
 import qualified Data.Set as Set
-
-import Control.Monad   ( liftM3 )
 
 data Signature n p r = Sig{nomSymbols  :: Set n,
                            propSymbols :: Set p,
