@@ -14,8 +14,6 @@ import Text.ParserCombinators.ReadP    ( string )
 
 import qualified Data.Generics.UniplateStr as Uniplate
 
-import HyLo.Signature.Simple ( PropSymbol )
-
 data Rewr prop = Orig prop | Rewr Int
                deriving (Eq, Ord)
 
