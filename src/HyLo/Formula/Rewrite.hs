@@ -208,9 +208,10 @@ isAtomic _        = False
 isGlobalF :: RewrFormula n p r -> Bool
 isGlobalF  = maybe False (isGlobal . fst) . modality
 
-data Modality n p r = M_Box r | M_Dia  r
-                    | M_A     | M_E
-                    | M_D     | M_B
+data Modality n p r = M_Box r  | M_Dia  r
+                    | M_IBox r | M_IDia r
+                    | M_A      | M_E
+                    | M_D      | M_B
                     | M_At   n
                     | M_Down n
                     | M_Count CountOp (Where r) Int
@@ -219,6 +220,7 @@ type RewrModality n p r = Modality (BndInfo n) (Rewr p) r
 
 isABox :: Modality n p r -> Bool
 isABox M_Box {} = True
+isABox M_IBox {}= True
 isABox M_At  {} = True
 isABox M_Down{} = True
 isABox M_A      = True
@@ -233,6 +235,8 @@ isADia m        = not $ isABox m
 isGlobal :: Modality (BndInfo n) p r -> Bool
 isGlobal M_Box {}         = False
 isGlobal M_Dia {}         = False
+isGlobal M_IBox {}        = False
+isGlobal M_IDia {}        = False
 isGlobal M_Down{}         = False
 isGlobal (M_At (Bound _)) = False
 isGlobal M_D{}            = False
@@ -242,6 +246,8 @@ isGlobal _                = True
 apply :: Modality n p r -> Formula n p r -> Formula n p r
 apply (M_Box  r) = Box  r
 apply (M_Dia  r) = Diam r
+apply (M_IBox r) = IBox  r
+apply (M_IDia r) = IDiam r
 apply (M_At   i) = At   i
 apply (M_Down x) = Down x
 apply (M_Count c w i) = Count c w i
@@ -253,6 +259,8 @@ apply  M_B       = B
 dual :: Modality n p r -> Modality n p r
 dual (M_Box  r) = M_Dia  r
 dual (M_Dia  r) = M_Box  r
+dual (M_IBox r) = M_IDia r
+dual (M_IDia r) = M_IBox r
 dual m@M_At  {} = m
 dual m@M_Down{} = m
 dual  M_A       = M_E
@@ -262,14 +270,16 @@ dual  M_B       = M_D
 dual (M_Count c w i) = M_Count (negCount c) w i
 
 modality :: Formula n p r -> Maybe (Modality n p r, Formula n p r)
-modality (Diam r f) = Just (M_Dia  r, f)
-modality (Box  r f) = Just (M_Box  r, f)
-modality (At   i f) = Just (M_At   i, f)
-modality (Down x f) = Just (M_Down x, f)
-modality (A f)      = Just (M_A     , f)
-modality (E f)      = Just (M_E     , f)
-modality (D f)      = Just (M_D     , f)
-modality (B f)      = Just (M_B     , f)
+modality (Diam r f)  = Just (M_Dia  r, f)
+modality (Box  r f)  = Just (M_Box  r, f)
+modality (At   i f)  = Just (M_At   i, f)
+modality (Down x f)  = Just (M_Down x, f)
+modality (IDiam r f) = Just (M_IDia r, f)
+modality (IBox  r f) = Just (M_IBox r, f)
+modality (A f)       = Just (M_A     , f)
+modality (E f)       = Just (M_E     , f)
+modality (D f)       = Just (M_D     , f)
+modality (B f)       = Just (M_B     , f)
 modality (Count c w i f) = Just (M_Count c w i, f)
 modality _          = Nothing
 
@@ -282,6 +292,8 @@ simplify = Uniplate.rewrite simpl
           simpl (At   _ Bot)          = Just Bot
           simpl (Box  _ Top)          = Just Top
           simpl (Diam _ Bot)          = Just Bot
+          simpl (IBox _ Top)          = Just Top
+          simpl (IDiam _ Bot)         = Just Bot
           --
           simpl (Bot :&: _)           = Just Bot
           simpl (Top :&: f)           = Just f
