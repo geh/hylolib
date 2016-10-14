@@ -12,7 +12,7 @@ import Text.Read ( Read(..) )
 import qualified Text.ParserCombinators.ReadPrec as RP
 import Text.ParserCombinators.ReadP    ( string )
 
-import qualified Data.Generics.UniplateStr as Uniplate
+import qualified Data.Generics.Uniplate.Operations as Uniplate
 
 data Rewr prop = Orig prop | Rewr Int
                deriving (Eq, Ord)

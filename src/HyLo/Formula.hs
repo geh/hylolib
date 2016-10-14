@@ -8,9 +8,7 @@ where
 
 import Text.Show.Functions ()
 
-import Control.Monad          ( liftM2, liftM4 )
-import Control.Monad.Identity ( runIdentity )
-import Control.Applicative    ( (<$>) )
+import Control.Monad          ( liftM2 )
 
 import Text.Read ( Read(..) )
 
@@ -20,13 +18,11 @@ import Text.ParserCombinators.ReadPrec ( ReadPrec, (<++), choice,
 
 import qualified Data.List as List
 
-import Data.Generics.PlateDirect
+import Data.Generics.Uniplate.Direct
 
 import HyLo.Signature ( HasSignature(..),
                         emptySignature, merge,
                         addNomToSig, addPropToSig, addRelToSig )
-
-import HyLo.Signature.Simple ( NomSymbol, PropSymbol, RelSymbol )
 
 data Formula n p r = Top
                    | Bot
