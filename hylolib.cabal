@@ -1,12 +1,12 @@
 Name:                hylolib
-Version:             1.5.2
+Version:             1.5.3
 Synopsis:            Tools for hybrid logics related programs
 License:             GPL
 License-file:        LICENSE
 Author:              Daniel Gorin
 Maintainer:          guillaumh@gmail.com
 Build-Type:          Simple
-Cabal-Version:       >= 1.22
+Cabal-Version:       >= 1.22.5
 Category:            Theorem Provers
 source-repository head
     type:     darcs
@@ -42,10 +42,8 @@ Library
                        ScopedTypeVariables
                        MultiParamTypeClasses
                        FunctionalDependencies
-                       FlexibleContexts
                        FlexibleInstances
                        UndecidableInstances
-                       PatternGuards
                        TypeFamilies
   hs-source-dirs:      src
   ghc-options:         -Wall -O2
