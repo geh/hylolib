@@ -1,12 +1,12 @@
+cabal-version:       2.0
 Name:                hylolib
-Version:             1.5.3
+Version:             1.5.4
 Synopsis:            Tools for hybrid logics related programs
 License:             GPL
 License-file:        LICENSE
 Author:              Daniel Gorin
 Maintainer:          guillaumh@gmail.com
 Build-Type:          Simple
-Cabal-Version:       >= 1.22.5
 Category:            Theorem Provers
 source-repository head
     type:     darcs
@@ -14,13 +14,13 @@ source-repository head
 
 Library
   Default-language:    Haskell2010
-  Build-Depends:       base >= 4.8, base < 5,
-                       containers < 1,
-                       array < 1,
-                       mtl >= 2, mtl < 3,
-                       pretty >= 1, pretty < 2,
-                       random >= 1, random < 2,
-                       uniplate >= 1.6.12, uniplate < 1.7
+  Build-Depends:       base >= 4.10, base < 5,
+                       containers,
+                       array,
+                       mtl >= 2,
+                       pretty >= 1,
+                       random >= 1,
+                       uniplate >= 1.6.12
   Exposed-modules:     HyLo.Signature
                        HyLo.Signature.Simple
                        HyLo.Signature.String

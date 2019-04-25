@@ -57,9 +57,10 @@ pnf = runRewriter
     . mapM (toPNF . addBndInfo . wrapProps . listerize . nnf)
 
 freshProp :: Rewriter p (RewrFormula n p r)
-freshProp = do (p:ps) <- get
-               put ps
-               return (Prop p)
+freshProp = do pps <- get
+               case pps of
+                (p:ps) -> put ps >> return (Prop p)
+                _      -> error "freshProp pattern matching"
 
 -- A formula phi is in PNF (pulenta normal form) if it satisfies:
 --   - no global-formula is under the scope of a modality

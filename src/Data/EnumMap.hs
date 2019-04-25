@@ -19,6 +19,7 @@ newtype EnumMap a b = EM{unEM :: IntMap b}
                                  Ord,
                                  Foldable,
                                  Functor,
+                                 Semigroup,
                                  Monoid )
 
 empty :: Enum a => EnumMap a b

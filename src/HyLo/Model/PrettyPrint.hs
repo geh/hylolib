@@ -9,7 +9,7 @@ import Data.Foldable ( toList )
 import HyLo.Model     ( Model, worlds, succs, namesOf, propsOf )
 import HyLo.Signature ( getSignature, relSymbols )
 import HyLo.Signature.String ( NomSymbol(..), PropSymbol(..), RelSymbol(..))
-
+import Prelude hiding ( (<>) )
 
 toDotStr :: Model NomSymbol NomSymbol PropSymbol RelSymbol -> String
 toDotStr m = render dotDoc

@@ -88,8 +88,9 @@ instance HasSignature (Signature n p r) where
     type RelsOf  (Signature n p r) = r
     getSignature = id
 
+instance (Ord n, Ord p, Ord r) => Semigroup (Signature n p r) where
+    (<>) = merge
+
 instance (Ord n, Ord p, Ord r) => Monoid (Signature n p r) where
     mempty  = emptySignature
-    mappend = merge
-
 

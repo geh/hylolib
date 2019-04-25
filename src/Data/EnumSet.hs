@@ -16,6 +16,7 @@ import qualified Data.IntSet as IntSet
 newtype EnumSet a = ES{unES :: IntSet}
                     deriving ( Eq,
                                Ord,
+                               Semigroup,
                                Monoid )
 
 
