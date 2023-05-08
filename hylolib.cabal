@@ -43,6 +43,7 @@ Library
                        MultiParamTypeClasses
                        FunctionalDependencies
                        FlexibleInstances
+                       FlexibleContexts
                        UndecidableInstances
                        TypeFamilies
   hs-source-dirs:      src

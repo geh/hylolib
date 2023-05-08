@@ -13,6 +13,7 @@ where
 
 import Data.Set ( Set )
 import qualified Data.Set as Set
+import Data.Kind
 
 data Signature n p r = Sig{nomSymbols  :: Set n,
                            propSymbols :: Set p,
@@ -77,9 +78,9 @@ isSubsignatureOf :: (Ord n, Ord p, Ord r)
                                                         rl `Set.isSubsetOf` rr]
 
 class HasSignature a where
-    type NomsOf a  :: *
-    type PropsOf a :: *
-    type RelsOf a  :: *
+    type NomsOf a  :: Type
+    type PropsOf a :: Type
+    type RelsOf a  :: Type
     getSignature :: a -> Signature (NomsOf a) (PropsOf a) (RelsOf a)
 
 instance HasSignature (Signature n p r) where
