@@ -1,6 +1,6 @@
 cabal-version:       2.0
 Name:                hylolib
-Version:             1.5.4
+Version:             1.5.5
 Synopsis:            Tools for hybrid logics related programs
 License:             GPL
 License-file:        LICENSE
