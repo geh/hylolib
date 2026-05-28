@@ -4,13 +4,9 @@ Version:             1.5.5
 Synopsis:            Tools for hybrid logics related programs
 License:             GPL
 License-file:        LICENSE
-Author:              Daniel Gorin
-Maintainer:          guillaumh@gmail.com
+Homepage:            https://github.com/geh/hylolib
 Build-Type:          Simple
 Category:            Theorem Provers
-source-repository head
-    type:     darcs
-    location: http://hub.darcs.net/gh/hylolib
 
 Library
   Default-language:    Haskell2010
