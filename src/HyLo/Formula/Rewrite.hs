@@ -22,8 +22,8 @@ instance Show prop => Show (Rewr prop) where
     showsPrec _ (Rewr i)    = showString "RW_" . shows i
 
 instance Read prop => Read (Rewr prop) where
-    readPrec = RP.choice [do 'O' <- RP.get; Orig `liftM` readPrec,
-                          do _ <- RP.lift (string "RW_"); Rewr `liftM` readPrec]
+    readPrec = RP.choice [do 'O' <- RP.get; Orig <$> readPrec,
+                          do _ <- RP.lift (string "RW_"); Rewr <$> readPrec]
 
 wrapProps :: Formula n p r -> Formula n (Rewr p) r
 wrapProps = mapSig id Orig id
